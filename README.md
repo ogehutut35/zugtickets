@@ -1,0 +1,35 @@
+# Meine Zugtickets
+
+Eine installierbare Web-App (PWA) für Fernzug-Fahrkarten: Strecke, Datum, Zug, Preis, Tarif und Status
+(anstehend, gefahren und kontrolliert, gefahren ohne Kontrolle, nicht benutzt) samt Erstattung.
+Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop ab.
+
+## Dateien
+
+| Datei | Wofür |
+|---|---|
+| `index.html` | Aussehen und Aufbau der App |
+| `app.js` | Logik: Tickets, Status, Statistik, Anmeldung, Abgleich |
+| `config.js` | Verbindung zu Supabase (Projekt-URL und öffentlicher Key) |
+| `supabase.sql` | Einmal in Supabase ausführen: legt die Tabelle und die Zugriffsregeln an |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
+| `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
+| `vendor/` | Supabase-Bibliothek (Version 2.120.0), lokal mitgeliefert, damit die App offline startet |
+
+## Einrichten
+
+1. **Netlify:** „Add new site“ → „Import an existing project“ → GitHub → `zugtickets`.
+   Es gibt nichts zu bauen; die Einstellungen kommen aus `netlify.toml`.
+2. **Supabase:** Neues Projekt anlegen → „SQL Editor“ → Inhalt von `supabase.sql` einfügen → „Run“.
+3. **Supabase → Authentication → URL Configuration:** Bei „Site URL“ die Netlify-Adresse eintragen
+   (damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
+4. **`config.js`:** Projekt-URL und den `anon`/`publishable` Key eintragen
+   (Supabase → Project Settings → API). Niemals den `service_role`/`secret` Key.
+
+Ohne Eintrag in `config.js` speichert die App nur auf dem jeweiligen Gerät.
+
+## Aufs Handy
+
+Netlify-Adresse öffnen, dann
+- **Android (Chrome):** Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“
+- **iPhone (Safari):** Teilen → „Zum Home-Bildschirm“
