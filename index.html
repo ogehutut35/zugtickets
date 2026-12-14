@@ -551,9 +551,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <label>Ankunft<input id="f-arr" type="time"></label>
      <label id="trainL">Zug<input id="f-train" placeholder="ICE 945"></label>
      <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
-     <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Flexpreis</option><option>Sparpreis</option><option>Super Sparpreis</option><option>Sonstiges</option></select></label>
+     <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><optgroup label="Unter 27"><option>Super Sparpreis Young</option><option>Sparpreis Young</option></optgroup><optgroup label="Normal"><option>Flexpreis</option><option>Sparpreis</option><option>Super Sparpreis</option></optgroup><optgroup label="Sonstige"><option>Deutschlandticket</option><option>Sonstiges</option></optgroup></select></label>
      <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
-     <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option><option>BahnCard 100</option><option>BahnCard Business</option></select></label>
+     <label>BahnCard<select id="f-bc"><option value="">Keine</option><optgroup label="Unter 27"><option>My BahnCard 25</option><option>My BahnCard 50</option><option>My BahnCard 100</option></optgroup><optgroup label="Normal"><option>BahnCard 25</option><option>BahnCard 50</option><option>BahnCard 100</option><option>BahnCard Business</option></optgroup></select></label>
      <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
      <div class="full vias">
       <div id="viaList"></div>
@@ -715,6 +715,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
