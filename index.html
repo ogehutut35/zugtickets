@@ -308,6 +308,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .login{background:var(--bg)}
 .login .hero{border-bottom:0;border-radius:0 0 32px 32px;background:radial-gradient(120% 90% at 100% 0%,rgba(227,36,43,.6),transparent 55%),linear-gradient(160deg,var(--hero1),var(--hero2));padding-bottom:40px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Schalter */
+.sw{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 14px;border-radius:16px;background:var(--card);box-shadow:0 1px 2px var(--sh);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}
+.sw span{display:flex;flex-direction:column}
+.sw small{font-size:13px;font-weight:500;color:var(--mut)}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;min-height:0;padding:0;border:0;border-radius:999px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);position:relative;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked{background:var(--ok);box-shadow:none}
+.sw input:checked::after{transform:translateX(20px)}
+.pill.tag{--c:var(--mut);cursor:default}
 </style>
 </head>
 <body>
@@ -357,15 +366,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
      <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Flexpreis</option><option>Sparpreis</option><option>Super Sparpreis</option><option>Sonstiges</option></select></label>
      <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
+     <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option><option>BahnCard 100</option><option>BahnCard Business</option></select></label>
      <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
-     <label>Buchungsnummer<input id="f-book" autocomplete="off"></label>
+     <label class="full">Buchungsnummer<input id="f-book" autocomplete="off"></label>
+     <label class="sw full"><span>Zugbindung aufgehoben<small>z. B. wegen Verspätung oder Ausfall</small></span><input id="f-zb" type="checkbox" role="switch"></label>
      <div class="full">
       <span class="flabel">Dateien zum Ticket (Ticket-PDF, Foto, Reservierung …)</span>
       <div class="flist" id="fFiles"></div>
       <label class="btn addf">+ Foto oder Datei hinzufügen<input id="fIn" type="file" multiple hidden></label>
       <p class="busy" id="fBusy" hidden>Datei wird vorbereitet …</p>
      </div>
-     <label class="full">Notiz<textarea id="f-note" placeholder="z. B. Zugbindung aufgehoben, Verspätung…"></textarea></label>
+     <label class="full">Notiz<textarea id="f-note" placeholder="z. B. Verspätung, Anschluss verpasst …"></textarea></label>
      <fieldset class="full">
       <legend>Status</legend>
       <div class="radios" id="f-state"></div>

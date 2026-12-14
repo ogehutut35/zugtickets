@@ -257,7 +257,8 @@ function edit(t){editing=t;fillForm(t);go('neu')}
 
 /* ---------- Tickets-Ansicht ---------- */
 const asc=(a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''));
-const subline=t=>[t.train,t.time,t.tarif,t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
+const bcShort=v=>v?v.replace('BahnCard ','BC '):'';
+const subline=t=>[t.train,t.time,t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
@@ -267,7 +268,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   ${pick}</article>`;
 }
 function renderTickets(){
@@ -287,7 +288,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -305,7 +306,7 @@ function renderTickets(){
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
- const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif].join(' ').toLowerCase().includes(q);
+ const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':''].join(' ').toLowerCase().includes(q);
  let arr=tickets.filter(match);
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
  else if(filter==='done')arr=arr.filter(t=>['ok','warn'].includes(shown(t).k)).sort((a,b)=>asc(b,a));
@@ -346,7 +347,7 @@ $('#q').addEventListener('input',renderTickets);
 
 /* ---------- Formular ---------- */
 $('#f-state').innerHTML=Object.entries(ST).map(([k,v])=>`<label class="s-${v.k}"><input type="radio" name="state" value="${k}"><i></i>${v.f}</label>`).join('');
-const F=['from','to','date','time','train','price','tarif','cls','seat','book','note','refund','refAmt'];
+const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt'];
 const curState=()=>(document.querySelector('input[name=state]:checked')||{}).value||'open';
 const syncRef=()=>{$('#refbox').hidden=curState()!=='unused'};
 $('#f-state').addEventListener('change',syncRef);
@@ -369,6 +370,7 @@ $('#fIn').addEventListener('change',async e=>{
 function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
+ $('#f-zb').checked=!!(t&&t.zb);
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
  $('#ferr').textContent='';$('#delBtn').hidden=!t;
@@ -380,7 +382,7 @@ $('#frm').addEventListener('submit',async e=>{
  if(!v.from||!v.to||!v.date){$('#ferr').textContent='Bitte mindestens Von, Nach und Datum ausfüllen.';return}
  v.price=num(v.price);v.refAmt=num(v.refAmt);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
- const t=withState({...(editing||{}),...v,files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
+ const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
