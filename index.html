@@ -471,6 +471,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .fmv:disabled{opacity:.3;cursor:default}
 .fmv:not(:disabled):hover{background:color-mix(in srgb,var(--c-up) 15%,var(--soft))}
 .fitem .fn small{white-space:normal}
+/* Ausgaben: kommende Monate */
+.bars .row.fut .fill{background:repeating-linear-gradient(135deg,#f0444a 0 6px,#f37a7e 6px 12px);opacity:.75}
+.bars .row.fut .lab{font-style:italic}
+.bars .row.cur .lab{color:var(--ink);font-weight:700}
+.bars .mdiv{font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 8px;padding-top:10px;border-top:1.5px dashed var(--line)}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -762,6 +767,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

@@ -678,8 +678,8 @@ function renderStats(){
  const cReq=late60.filter(t=>t.comp==='req'),cOpen=late60.filter(t=>!t.comp&&compDue(t));
  // Monate
  const now=new Date(),months=[];
- for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  months.push({l:MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2),v:tickets.filter(t=>(t.date||'').startsWith(k)).reduce((s,t)=>s+(+t.price||0),0)})}
+ for(let i=5;i>=-3;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  months.push({f:i<0,c:i===0,l:MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2),v:tickets.filter(t=>(t.date||'').startsWith(k)).reduce((s,t)=>s+(+t.price||0),0)})}
  const mMax=Math.max(1,...months.map(m=>m.v));
  const rm={};tickets.forEach(t=>{const k=t.from+' → '+t.to;rm[k]=rm[k]||{n:0,s:0};rm[k].n++;rm[k].s+=(+t.price||0)});
  const routes=Object.entries(rm).sort((a,b)=>b[1].n-a[1].n||b[1].s-a[1].s).slice(0,5),rMax=routes[0][1].n;
@@ -706,7 +706,7 @@ function renderStats(){
     <div><span>Noch nicht beantragt (${cOpen.length})</span><b style="color:var(--c-ask)">${esc(eur(cOpen.reduce((s,t)=>s+compDue(t),0)))}</b></div>
    </div></div>`:`<p style="color:var(--mut);margin:0">Keine Verspätungen eingetragen.</p>`}
   <h3 class="sec">Ausgaben pro Monat</h3>
-  <div class="bars">${months.map(m=>`<div class="row"><span class="lab">${esc(m.l)}</span><div class="track"><div class="fill" style="width:${m.v/mMax*100}%"></div></div><span class="v">${esc(eur(m.v))}</span></div>`).join('')}</div>
+  <div class="bars">${months.map(m=>`${m.f&&!months[months.indexOf(m)-1].f?'<div class="mdiv">Kommende Monate · bereits gekaufte Tickets</div>':''}<div class="row${m.f?' fut':''}${m.c?' cur':''}"><span class="lab">${esc(m.l)}</span><div class="track"><div class="fill" style="width:${m.v/mMax*100}%"></div></div><span class="v">${esc(eur(m.v))}</span></div>`).join('')}</div>
   <h3 class="sec">Häufigste Strecken</h3>
   <div class="bars">${routes.map(([k,r])=>`<div class="row wide"><span class="name">${esc(k)}</span><div class="track"><div class="fill" style="width:${r.n/rMax*100}%"></div></div><span class="v">${r.n}× · ${esc(eur(r.s))}</span></div>`).join('')}</div>`;
 }
