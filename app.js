@@ -24,7 +24,17 @@ const ST={
  unscanned:{k:'warn',l:'Nicht kontrolliert',f:'Gefahren, nicht kontrolliert'},
  unused:{k:'no',l:'Nicht benutzt',f:'Nicht benutzt'}
 };
-const REF={'':'Erstattung prüfen',req:'Erstattung beantragt',got:'Erstattet',none:'Keine Erstattung'};
+const REF={'':'Erstattung prüfen',req:'Erstattung beantragt',got:'Erstattet',none:'Keine Erstattung',keep:'Für andere Fahrt nutzbar',reused:'Für andere Fahrt genutzt'};
+/* Nicht benutztes Ticket für eine andere Fahrt aufheben (refund 'keep' bis keepUntil, danach 'reused' mit reusedFor) */
+const addYear=d=>{const x=pd(d);if(!x)return'';x.setFullYear(x.getFullYear()+1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const keepDays=t=>{const u=pd(t.keepUntil);if(!u)return null;const n=new Date();n.setHours(0,0,0,0);return Math.round((u-n)/864e5)};
+const keepable=t=>stateOf(t)==='unused'&&t.refund==='keep';
+const fmtD=d=>{const x=pd(d);return x?x.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):''};
+function refPill(t){
+ if(t.refund==='keep'){const d=keepDays(t);if(d!=null&&d<0)return`<span class="pill ref s-no">Nicht mehr nutzbar (seit ${esc(fmtD(t.keepUntil))})</span>`;
+  return`<span class="pill ref s-${d!=null&&d<=30?'warn':'up'}">Nutzbar${t.keepUntil?' bis '+esc(fmtD(t.keepUntil)):''}${d!=null&&d<=30?' · noch '+d+' Tag'+(d===1?'':'e'):''}</span>`}
+ if(t.refund==='reused')return`<span class="pill ref s-ok">Für andere Fahrt genutzt${t.reusedFor?' · '+esc(t.reusedFor):''}</span>`;
+ return`<span class="pill ref s-${t.refund==='got'?'ok':t.refund==='none'?'no':'warn'}">${esc(REF[t.refund||''])}${t.refund==='got'&&t.refAmt?' · '+esc(eur(t.refAmt)):''}</span>`}
 /* Verspätung: ab 60 Min. am Ziel 25 %, ab 120 Min. 50 % des Fahrpreises; unter 4 € wird nichts ausgezahlt. */
 const COMP={'':'Entschädigung beantragen',req:'Entschädigung beantragt',got:'Entschädigt',none:'Keine Entschädigung'};
 const compRate=m=>m>=120?.5:m>=60?.25:0;
@@ -414,7 +424,7 @@ const subline=t=>[t.train,viaText(t),times(t),t.tarif,bcShort(t.bc),t.cls==='1'?
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
- const ref=st==='unused'?`<span class="pill ref s-${t.refund==='got'?'ok':t.refund==='none'?'no':'warn'}">${esc(REF[t.refund||''])}${t.refund==='got'&&t.refAmt?' · '+esc(eur(t.refAmt)):''}</span>`:'';
+ const ref=st==='unused'?refPill(t):'';
  let dl='';if(delayed(t)){const m=+t.delay,due=compDue(t);
   if(compRate(m)){const k=t.comp==='got'?'ok':t.comp==='none'?'no':t.comp==='req'?'warn':'ask';
    dl=`<span class="pill ref s-${k}">+${m} Min · ${esc(COMP[t.comp||''])}${t.comp==='got'&&t.compAmt?' · '+esc(eur(t.compAmt)):!t.comp&&due?' · ca. '+esc(eur(due)):''}</span>`}
@@ -454,6 +464,8 @@ function renderTickets(){
   <button type="button" class="s-no" data-go="no"><b>${no.length}</b><span>nicht benutzt${no.length?' · '+esc(eur(noVal)):''}</span></button>`:'';
 
  // Zu klären
+ const keep=tickets.filter(keepable).filter(t=>(keepDays(t)??0)>=0).sort((a,b)=>(a.keepUntil||'9').localeCompare(b.keepUntil||'9'));
+ $('#keep').innerHTML=keep.length?`<section class="keepbox"><h3>Noch nutzbare Tickets (${keep.length})</h3><p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}</section>`:'';
  $('#ask').innerHTML=ask.length?`<section class="ask" id="askbox"><h3>Zu klären (${ask.length})</h3><p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
    <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}</section>`:'';
@@ -482,6 +494,7 @@ $('#list').addEventListener('click',e=>{
  if(a==='edit')showTicket(t);
  if(a==='files')openViewer(t.files||[],0,null,t);
 });
+$('#keep').addEventListener('click',e=>{const b=e.target.closest('.kq');if(!b)return;const t=tickets.find(x=>x.id===b.dataset.id);if(t)showTicket(t)});
 $('#ask').addEventListener('click',e=>{
  const a=e.target.closest('.aq');if(!a||!store)return;
  const t=tickets.find(x=>x.id===a.dataset.id);if(!t)return;
@@ -506,7 +519,7 @@ function renderDetail(){
  if(delayed(t)){const m=+t.delay,due=compDue(t),r=compRate(m);
   late=`<section class="dbox s-warn"><h3>Verspätung</h3><dl class="kv">${row('Verspätung am Ziel',`<b>+${m} Min</b>`)}${row('Angekommen um',t.actArr?esc(t.actArr)+' Uhr':'')}
   ${r?row('Entschädigung',{'':'noch nicht beantragt',req:'beantragt',got:'erhalten',none:'abgelehnt'}[t.comp||''])+row(t.comp==='got'?'Erhalten':'Dir stehen zu',t.comp==='got'&&t.compAmt!==''?esc(eur(t.compAmt)):due?'ca. '+esc(eur(due))+` (${r*100} %)`:'unter 4 € – keine Auszahlung'):row('Entschädigung','keine (unter 60 Minuten)')}</dl></section>`}
- const ref=st==='unused'?`<section class="dbox s-no"><h3>Erstattung</h3><dl class="kv">${row('Stand',esc(REF[t.refund||'']))}${t.refund==='got'?row('Erstattet',esc(eur(t.refAmt))):''}</dl></section>`:'';
+ const ref=st==='unused'?`<section class="dbox s-no"><h3>Nicht benutzt</h3><dl class="kv">${row('Stand',esc(REF[t.refund||'']))}${t.refund==='got'?row('Erstattet',esc(eur(t.refAmt))):''}${t.refund==='keep'||t.refund==='reused'?row('Nutzbar bis',esc(fmtD(t.keepUntil))+(t.refund==='keep'&&keepDays(t)!=null?(keepDays(t)<0?' (abgelaufen)':` (noch ${keepDays(t)} Tage)`):'')):''}${t.refund==='reused'?row('Genutzt für',esc(t.reusedFor||'')):''}</dl></section>`:'';
  const files=t.files&&t.files.length?`<section class="dbox"><h3>Dateien (${t.files.length})</h3><div class="flist">${t.files.map((f,i)=>`<div class="fitem"><button type="button" class="fopen" data-df="${i}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(f.name)}</b><small>${esc(fmtSize(f.size))}</small></span></button></div>`).join('')}</div></section>`:'';
  el.innerHTML=`
   <div class="next dhero">
@@ -541,9 +554,14 @@ $('#detail').addEventListener('click',async e=>{
 
 /* ---------- Formular ---------- */
 $('#f-state').innerHTML=Object.entries(ST).map(([k,v])=>`<label class="s-${v.k}"><input type="radio" name="state" value="${k}"><i></i>${v.f}</label>`).join('');
-const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt','delay','comp','compAmt','arr','actArr'];
+const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt','delay','comp','compAmt','arr','actArr','keepUntil','reusedFor'];
 const curState=()=>(document.querySelector('input[name=state]:checked')||{}).value||'open';
-const syncRef=()=>{const s=curState();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned'&&s!=='unscanned';syncDelay()};
+function syncKeep(){const r=$('#f-refund').value,k=r==='keep'||r==='reused';
+ $('#refAmtL').hidden=r!=='got';$('#keepL').hidden=!k;$('#reusedL').hidden=r!=='reused';
+ if(k&&!$('#f-keepUntil').value)$('#f-keepUntil').value=addYear($('#f-date').value);
+ $('#refInfo').textContent=k?'Trag ein, bis wann du das Ticket für eine andere Fahrt nutzen kannst. Ob und wie lange das geht, hängt vom Tarif ab – im Zweifel in den Ticket-Bedingungen nachsehen.':'Ob und wie viel erstattet wird, hängt vom Tarif und vom Zeitpunkt der Stornierung ab.'}
+$('#f-refund').addEventListener('change',syncKeep);
+const syncRef=()=>{const s=curState();syncKeep();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned'&&s!=='unscanned';syncDelay()};
 function syncDelay(){
  const m=parseInt($('#f-delay').value,10)||0,p=num($('#f-price').value),r=compRate(m);
  $('#compRow').hidden=!r;
@@ -651,7 +669,9 @@ function renderStats(){
  const noVal=no.reduce((s,t)=>s+(+t.price||0),0);
  const got=no.filter(t=>t.refund==='got').reduce((s,t)=>s+(+t.refAmt||0),0);
  const req=no.filter(t=>t.refund==='req'),open=no.filter(t=>!t.refund);
- const lost=no.filter(t=>t.refund==='none').reduce((s,t)=>s+(+t.price||0),0)+no.filter(t=>t.refund==='got').reduce((s,t)=>s+Math.max(0,(+t.price||0)-(+t.refAmt||0)),0);
+ const kp=no.filter(t=>t.refund==='keep'&&(keepDays(t)??0)>=0),exp=no.filter(t=>t.refund==='keep'&&(keepDays(t)??0)<0),reu=no.filter(t=>t.refund==='reused');
+ const pSum=a=>a.reduce((s,t)=>s+(+t.price||0),0);
+ const lost=no.filter(t=>t.refund==='none').reduce((s,t)=>s+(+t.price||0),0)+no.filter(t=>t.refund==='got').reduce((s,t)=>s+Math.max(0,(+t.price||0)-(+t.refAmt||0)),0)+pSum(exp);
  // Verspätungen
  const late=tickets.filter(delayed),late60=late.filter(t=>compRate(+t.delay));
  const cGot=late60.filter(t=>t.comp==='got').reduce((s,t)=>s+(+t.compAmt||0),0);
@@ -674,6 +694,8 @@ function renderStats(){
    <div class="rows">
     <div><span>Erstattet</span><b style="color:var(--c-ok)">${esc(eur(got))}</b></div>
     <div><span>Beantragt (${req.length})</span><b>${esc(eur(req.reduce((s,t)=>s+(+t.price||0),0)))}</b></div>
+    ${reu.length?`<div><span>Für andere Fahrt genutzt (${reu.length})</span><b style="color:var(--c-ok)">${esc(eur(pSum(reu)))}</b></div>`:''}
+    ${kp.length?`<div><span>Noch nutzbar (${kp.length})</span><b style="color:var(--c-up)">${esc(eur(pSum(kp)))}</b></div>`:''}
     <div><span>Noch nicht geprüft (${open.length})</span><b>${esc(eur(open.reduce((s,t)=>s+(+t.price||0),0)))}</b></div>
     <div><span>Verloren</span><b style="color:var(--c-no)">${esc(eur(lost))}</b></div>
    </div></div>`:`<p style="color:var(--mut);margin:0">Keine ungenutzten Tickets.</p>`}

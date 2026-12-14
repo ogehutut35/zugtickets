@@ -440,6 +440,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .aq{cursor:pointer}
 .askedit{width:100%;margin-top:10px;min-height:44px;background:var(--soft);box-shadow:none;font-weight:700}
 .dhero .lab{margin-bottom:2px}
+/* Nicht benutzt: für andere Fahrt aufheben */
+.refbox .rfull{grid-column:1/-1}
+#keepL:has(+#reusedL[hidden]){grid-column:1/-1}
+.keepbox{border-radius:24px;background:color-mix(in srgb,var(--c-up) 8%,var(--card));padding:16px;margin-bottom:18px}
+.keepbox h3{font-size:19px;color:var(--c-up);margin-bottom:2px}
+.keepbox>p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.kq{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-radius:18px;background:var(--card);padding:12px 14px;margin-top:8px;color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 1px 2px var(--sh)}
+.kq span:first-child{display:flex;flex-direction:column}.kq small{color:var(--mut);font-size:14px}
+.pill.s-up{--c:var(--c-up)}
+@media (min-width:900px){#v-tickets>#keep{grid-column:1/-1}}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -533,6 +543,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   <section class="view" id="v-tickets">
    <div id="next" class="next none"><span class="lab">Lade deine Tickets…</span></div>
    <div class="mini" id="mini"></div>
+   <div id="keep"></div>
    <div id="ask"></div>
    <div class="seg" id="fSeg" role="group" aria-label="Filter">
     <button type="button" data-f="up" aria-pressed="true">Anstehend</button>
@@ -599,10 +610,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
       </div>
      </div>
      <div class="refbox full" id="refbox" hidden>
-      <h4>Ticket nicht benutzt – Erstattung</h4>
-      <label>Erstattung<select id="f-refund"><option value="">Noch nicht geprüft</option><option value="req">Beantragt</option><option value="got">Erhalten</option><option value="none">Nicht möglich</option></select></label>
-      <label>Erstatteter Betrag (€)<input id="f-refAmt" type="text" inputmode="decimal" placeholder="0,00"></label>
-      <p>Ob und wie viel erstattet wird, hängt vom Tarif und vom Zeitpunkt der Stornierung ab.</p>
+      <h4>Ticket nicht benutzt – was passiert damit?</h4>
+      <label class="rfull">Was ist mit dem Ticket?<select id="f-refund"><option value="">Noch offen</option><optgroup label="Für andere Fahrt"><option value="keep">Für andere Fahrt aufheben</option><option value="reused">Für andere Fahrt genutzt</option></optgroup><optgroup label="Erstattung"><option value="req">Erstattung beantragt</option><option value="got">Erstattung erhalten</option><option value="none">Keine Erstattung möglich</option></optgroup></select></label>
+      <label id="refAmtL" class="rfull" hidden>Erstatteter Betrag (€)<input id="f-refAmt" type="text" inputmode="decimal" placeholder="0,00"></label>
+      <label id="keepL" hidden>Nutzbar bis<input id="f-keepUntil" type="date"></label>
+      <label id="reusedL" hidden>Genutzt für<input id="f-reusedFor" autocomplete="off" placeholder="z. B. Köln → Bonn, 3.2."></label>
+      <p id="refInfo">Ob und wie viel erstattet wird, hängt vom Tarif und vom Zeitpunkt der Stornierung ab.</p>
      </div>
     </div>
     <p class="err" id="ferr"></p>
@@ -728,6 +741,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
