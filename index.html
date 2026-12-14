@@ -397,6 +397,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 /* Datum auf dem Handy über die ganze Breite, damit Abfahrt/Ankunft nebeneinander stehen */
 .fg>.mfull{grid-column:1/-1}
 .dhint:empty{display:none}
+/* Umstiege */
+.vias{display:grid;gap:10px}
+#viaList{display:grid;gap:10px}#viaList:empty{display:none}
+.via{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--c-up) 7%,var(--card));border:1px solid color-mix(in srgb,var(--c-up) 18%,transparent)}
+.via .vfull,.via .vhead,.via .xhint{grid-column:1/-1}
+.vhead{display:flex;align-items:center;justify-content:space-between}
+.vhead b{font-size:15px;color:var(--c-up)}
+.vhead .frm{width:34px;height:34px;min-height:0;border:0;border-radius:50%;background:var(--soft);color:var(--mut);cursor:pointer}
+.app.adding #frm .via input{background:var(--card)}
+.xhint{margin:0;font-size:14px;font-weight:600;color:var(--c-ok)}.xhint:empty{display:none}
+.xhint.short{color:var(--c-warn)}
+.pill.xshort{--c:var(--c-warn)}
+.nlegs,.vlegs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.nlegs li,.vlegs li{color:#d5d9de}.nlegs b,.vlegs b{color:#fff;font-size:14px;font-weight:700;margin-right:4px;font-family:inherit;letter-spacing:0}
+.nlegs .xf,.vlegs .xf{padding-left:12px;border-left:2px dashed rgba(255,255,255,.25);color:#aab0b8;font-size:13px;margin:2px 0 2px 4px}
+.nlegs .xf.short,.vlegs .xf.short{color:#f3c14b;border-left-color:#f3c14b}
+.vlegs{margin-top:8px}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -511,12 +528,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <label class="mfull">Datum<input id="f-date" type="date" required></label>
      <label>Abfahrt<input id="f-time" type="time"></label>
      <label>Ankunft<input id="f-arr" type="time"></label>
-     <label>Zug<input id="f-train" placeholder="ICE 945"></label>
+     <label id="trainL">Zug<input id="f-train" placeholder="ICE 945"></label>
      <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
      <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Flexpreis</option><option>Sparpreis</option><option>Super Sparpreis</option><option>Sonstiges</option></select></label>
      <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
      <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option><option>BahnCard 100</option><option>BahnCard Business</option></select></label>
      <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
+     <div class="full vias">
+      <div id="viaList"></div>
+      <button type="button" class="btn addf" id="viaAdd">+ Umstieg hinzufügen</button>
+     </div>
      <div class="full people">
       <span class="flabel">Für wen ist das Ticket?</span>
       <div class="seg seg2" id="whoSeg" role="group" aria-label="Für wen ist das Ticket">
@@ -639,6 +660,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
    <b id="viRoute"></b>
    <span id="viMeta"></span>
    <span class="vibook" id="viBook"></span>
+   <div id="viLegs"></div>
    <span class="viawake" id="viAwake" hidden>Bildschirm bleibt an · Tipp: Helligkeit hochdrehen</span>
   </div>
   <div class="vbody" id="vBody"></div>

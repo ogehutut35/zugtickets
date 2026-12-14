@@ -311,6 +311,7 @@ function openViewer(list,idx,doc,ticket){
   $('#viRoute').textContent=t.from+' → '+t.to;
   $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',times(t),t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':'',whoLabel(t),paxLabel(t)].filter(Boolean).join(' · ');
   $('#viBook').textContent=t.book?'Buchung '+t.book:'';
+  $('#viLegs').innerHTML=legsHtml(t,'vlegs');
   keepAwake();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}
  }
@@ -387,7 +388,17 @@ function spanMin(a,b){const x=toMin(a),y=toMin(b);if(x==null||y==null)return nul
 const fmtDur=m=>m==null?'':(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min');
 const nextDay=t=>t.time&&t.arr&&toMin(t.arr)<toMin(t.time);
 const times=t=>t.time&&t.arr?t.time+' → '+t.arr+(nextDay(t)?' (+1)':''):t.time?'ab '+t.time:t.arr?'an '+t.arr:'';
-const subline=t=>[t.train,times(t),t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
+/* Umstiege: via=[{st,arr,dep,train}] – Ankunft am Umstiegsbahnhof, Weiterfahrt und Zug der nächsten Teilstrecke */
+const viaList=t=>Array.isArray(t.via)?t.via.filter(v=>v&&v.st):[];
+function legs(t){const v=viaList(t),st=[{st:t.from,dep:t.time,train:t.train},...v,{st:t.to,arr:t.arr}];
+ return st.slice(0,-1).map((a,i)=>({from:a.st,to:st[i+1].st,dep:a.dep||'',arr:st[i+1].arr||'',train:a.train||''}))}
+const xferMin=v=>spanMin(v.arr,v.dep);
+const SHORT=10; // knapper Umstieg unter 10 Minuten
+const shortXfer=t=>viaList(t).filter(v=>{const m=xferMin(v);return m!=null&&m<SHORT});
+const viaText=t=>{const v=viaList(t);return v.length?'über '+v.map(x=>x.st).join(', '):''};
+function legsHtml(t,cls){const v=viaList(t);if(!v.length)return'';
+ return `<ol class="${cls}">${legs(t).map((l,i)=>`<li><b>${esc(l.train||'Zug')}</b> <span>${esc(l.from)}${l.dep?' '+esc(l.dep):''} → ${esc(l.to)}${l.arr?' '+esc(l.arr):''}</span></li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${esc(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
+const subline=t=>[t.train,viaText(t),times(t),t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
@@ -401,7 +412,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   ${pick}</article>`;
 }
 function renderTickets(){
@@ -421,7 +432,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -439,7 +450,7 @@ function renderTickets(){
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
- const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':'',t.whoName,paxList(t).join(' ')].join(' ').toLowerCase().includes(q);
+ const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':'',t.whoName,paxList(t).join(' '),viaList(t).map(v=>v.st+' '+(v.train||'')).join(' ')].join(' ').toLowerCase().includes(q);
  let arr=tickets.filter(match);
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
  else if(filter==='done')arr=arr.filter(t=>['ok','warn'].includes(shown(t).k)).sort((a,b)=>asc(b,a));
@@ -528,11 +539,30 @@ function addPax(){const i=$('#f-pax'),n=i.value.trim();if(!n){i.focus();return}f
 $('#paxAdd').addEventListener('click',addPax);
 $('#f-pax').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPax()}});
 $('#paxList').addEventListener('click',e=>{const b=e.target.closest('[data-px]');if(b){formPax.splice(+b.dataset.px,1);renderPax()}});
+let formVia=[];
+function readVia(){return [...document.querySelectorAll('#viaList .via')].map(r=>({st:r.querySelector('[data-k=st]').value.trim(),arr:r.querySelector('[data-k=arr]').value,dep:r.querySelector('[data-k=dep]').value,train:r.querySelector('[data-k=train]').value.trim()}))}
+function viaHint(r){const v={arr:r.querySelector('[data-k=arr]').value,dep:r.querySelector('[data-k=dep]').value},m=xferMin(v),h=r.querySelector('.xhint');
+ h.className='xhint'+(m!=null&&m<SHORT?' short':'');h.textContent=m==null?'':`Umstiegszeit: ${fmtDur(m)}${m<SHORT?' – das ist knapp!':''}`}
+function renderVia(){
+ $('#viaList').innerHTML=formVia.map((v,i)=>`<div class="via"><div class="vhead"><b>${i+1}. Umstieg</b><button type="button" class="frm" data-vrm="${i}" aria-label="Umstieg entfernen">✕</button></div>
+  <label class="vfull">Bahnhof<input data-k="st" list="dlSt" autocomplete="off" placeholder="z. B. Hannover Hbf" value="${esc(v.st||'')}"></label>
+  <label>Ankunft<input data-k="arr" type="time" value="${esc(v.arr||'')}"></label>
+  <label>Weiterfahrt<input data-k="dep" type="time" value="${esc(v.dep||'')}"></label>
+  <label class="vfull">Weiter mit Zug<input data-k="train" autocomplete="off" placeholder="z. B. ICE 557" value="${esc(v.train||'')}"></label>
+  <p class="xhint"></p></div>`).join('');
+ document.querySelectorAll('#viaList .via').forEach(viaHint);
+ $('#trainL').firstChild.textContent=formVia.length?'Erster Zug':'Zug';
+ $('#viaAdd').textContent=formVia.length?'+ Weiteren Umstieg hinzufügen':'+ Umstieg hinzufügen';
+}
+$('#viaAdd').addEventListener('click',()=>{formVia=readVia();formVia.push({});renderVia();const r=[...document.querySelectorAll('#viaList .via')].pop();r.querySelector('[data-k=st]').focus()});
+$('#viaList').addEventListener('click',e=>{const b=e.target.closest('[data-vrm]');if(!b)return;formVia=readVia();formVia.splice(+b.dataset.vrm,1);renderVia()});
+$('#viaList').addEventListener('input',e=>{const r=e.target.closest('.via');if(r)viaHint(r)});
 function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  $('#f-zb').checked=!!(t&&t.zb);
  $('#actHint').textContent='';
+ formVia=t?viaList(t).map(v=>({...v})):[];renderVia();
  setWho(t&&forOther(t)?'other':'me');$('#f-whoName').value=t&&t.whoName||'';formPax=t?paxList(t).slice():[];$('#f-pax').value='';renderPax();
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
@@ -546,7 +576,7 @@ $('#frm').addEventListener('submit',async e=>{
  v.price=num(v.price);v.refAmt=num(v.refAmt);v.compAmt=num(v.compAmt);
  v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
- const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
+ const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st),who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
@@ -711,7 +741,7 @@ function renderPeople(){
  $('#dlPpl').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
 function renderStations(){renderPeople();
- const n={};allT.forEach(t=>[t.from,t.to].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
+ const n={};allT.forEach(t=>[t.from,t.to,...viaList(t).map(v=>v.st)].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
 function renderAll(){renderTickets();renderStats();renderDocs();renderTrash();renderStations()}
