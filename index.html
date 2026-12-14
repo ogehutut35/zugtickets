@@ -22,6 +22,7 @@
 --c-up:light-dark(#1d5fd1,#7aa7ff);--c-ok:light-dark(#1d7a46,#4fcf8a);--c-warn:light-dark(#9a6400,#f3c14b);--c-no:light-dark(#c4161d,#ff6b70);--c-ask:light-dark(#7a3fc7,#c39bff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
@@ -33,7 +34,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .view{display:none;padding:18px 16px 28px}
 .view.on{display:block}
 /* Tab-Leiste */
-nav.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--app);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--app);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;position:relative}
 nav.tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs a[aria-current=page]{color:var(--redink)}
@@ -157,6 +158,53 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .login form{padding:24px;display:grid;gap:14px;max-width:440px;width:100%}
 .login .msg{font-size:15px;color:var(--mut);min-height:1.4em;margin:0}
 .login[hidden]{display:none}
+/* Dateien */
+.th{width:52px;height:52px;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none}
+.th img{width:100%;height:100%;object-fit:cover}
+.ftag{font:800 12px "Red Hat Display",sans-serif;color:var(--mut);letter-spacing:.02em}
+.fn{display:flex;flex-direction:column;min-width:0;text-align:left}
+.fn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fn small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flabel{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-bottom:6px}
+.flist{display:grid;gap:8px;margin-bottom:8px}
+.fitem{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--card)}
+.fopen{flex:1;display:flex;align-items:center;gap:10px;background:transparent;border:0;color:var(--ink);font:inherit;cursor:pointer;padding:0;min-width:0;min-height:52px}
+.frm{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:18px;cursor:pointer;flex:none}
+.addf{display:flex;align-items:center;justify-content:center;border-style:dashed}
+.busy{font-size:14px;color:var(--mut);margin:6px 0 0}
+.pill.clip{--c:var(--mut);font-weight:600}
+.pill svg,.show svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.next .show{margin-top:14px;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#fff;color:#1f2328;font:700 15px "Red Hat Text",sans-serif;cursor:pointer}
+/* Dokumente */
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:2px dashed var(--line);border-radius:18px;background:var(--soft);color:var(--ink);font:700 18px "Red Hat Display",sans-serif;cursor:pointer;text-align:center;padding:16px;margin-bottom:12px}
+.drop span{font:500 14px "Red Hat Text",sans-serif;color:var(--mut)}
+.drop svg{width:30px;height:30px;fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.drop:focus-within{outline:3px solid var(--red);outline-offset:2px}
+#dq{width:100%;margin-bottom:12px}
+.doc{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px;color:var(--ink);font:inherit;cursor:pointer}
+.doc .fn b{font-size:16px}
+/* Betrachter */
+.viewer{position:absolute;inset:0;z-index:20;background:#0b0c0e;color:#fff;display:flex;flex-direction:column}
+.viewer[hidden]{display:none}
+.vbar{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px}
+.vbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px "Red Hat Display",sans-serif}
+.vbar span{color:#b9bec5;font-size:14px}
+.vbtn{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font:600 15px "Red Hat Text",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.vbtn.off{opacity:.4;pointer-events:none}
+.vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto;background:#000}
+.vbody img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.vmsg{color:#d5d9de;text-align:center;max-width:320px;padding:20px}
+.vfile{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:20px}
+.vfile .th,.vfile img{width:96px;height:96px}
+.vfile span{color:#b9bec5}
+.vfoot{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.vfoot .vbtn{flex:1 1 auto}
+.vedit{display:grid;gap:8px;width:100%}
+.vedit input,.vedit textarea{background:#1d2024;color:#fff;border-color:#2c3036}
+.vedit textarea{min-height:56px}
+.vedit .row{display:flex;gap:8px}
+.vedit .row .vbtn{flex:1}
+.vdel{color:#ff8a8e}
 </style>
 </head>
 <body>
@@ -208,6 +256,12 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
      <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
      <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
      <label>Buchungsnummer<input id="f-book" autocomplete="off"></label>
+     <div class="full">
+      <span class="flabel">Dateien zum Ticket (Ticket-PDF, Foto, Reservierung …)</span>
+      <div class="flist" id="fFiles"></div>
+      <label class="btn addf">+ Foto oder Datei hinzufügen<input id="fIn" type="file" multiple hidden></label>
+      <p class="busy" id="fBusy" hidden>Datei wird vorbereitet …</p>
+     </div>
      <label class="full">Notiz<textarea id="f-note" placeholder="z. B. Zugbindung aufgehoben, Verspätung…"></textarea></label>
      <fieldset class="full">
       <legend>Status</legend>
@@ -226,6 +280,14 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
      <button type="button" class="btn danger" id="delBtn" hidden>Ticket löschen</button>
     </div>
    </form>
+  </section>
+
+  <!-- Dokumente -->
+  <section class="view" id="v-dokumente">
+   <label class="drop"><svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Datei hinzufügen<span>Foto, PDF oder jede andere Datei, bis 50 MB</span><input id="docIn" type="file" multiple hidden></label>
+   <p class="busy" id="dBusy" hidden>Wird hinzugefügt …</p>
+   <input id="dq" type="search" placeholder="Dokumente durchsuchen …" aria-label="Dokumente durchsuchen">
+   <div id="docList"></div>
   </section>
 
   <!-- Statistik -->
@@ -257,13 +319,30 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
   </section>
  </main>
 
+ <div class="viewer" id="viewer" hidden role="dialog" aria-label="Datei ansehen">
+  <div class="vbar"><b id="vName"></b><span id="vCount"></span><button type="button" class="vbtn" id="vClose">Schließen</button></div>
+  <div class="vbody" id="vBody"></div>
+  <div class="vfoot">
+   <button type="button" class="vbtn" id="vPrev">‹ Zurück</button>
+   <a class="vbtn" id="vOpen" target="_blank" rel="noopener">Öffnen</a>
+   <a class="vbtn" id="vDl">Herunterladen</a>
+   <button type="button" class="vbtn" id="vNext">Weiter ›</button>
+   <div class="vedit" id="vEdit" hidden>
+    <input id="v-title" aria-label="Titel" placeholder="Titel">
+    <textarea id="v-note" aria-label="Notiz" placeholder="Notiz, z. B. gültig bis …"></textarea>
+    <div class="row"><button type="button" class="vbtn" id="vSave">Speichern</button><button type="button" class="vbtn vdel" id="vDel">Dokument löschen</button></div>
+   </div>
+  </div>
+ </div>
+
  <div id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Rückgängig</button></div>
 
  <nav class="tabs" aria-label="Hauptnavigation">
   <a href="#tickets" data-v="tickets"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>Tickets<span class="badge" id="badge" hidden></span></a>
+  <a href="#dokumente" data-v="dokumente"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Dokumente</a>
   <a href="#neu" data-v="neu" class="plus"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Neu</a>
   <a href="#statistik" data-v="statistik"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/></svg>Statistik</a>
-  <a href="#einstellungen" data-v="einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen</a>
+  <a href="#einstellungen" data-v="einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Mehr</a>
  </nav>
 </div>
 

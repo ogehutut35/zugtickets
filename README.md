@@ -2,6 +2,7 @@
 
 Eine installierbare Web-App (PWA) für Fernzug-Fahrkarten: Strecke, Datum, Zug, Preis, Tarif und Status
 (anstehend, gefahren und kontrolliert, gefahren ohne Kontrolle, nicht benutzt) samt Erstattung.
+Fotos und Dateien lassen sich an Tickets anhängen oder im Bereich „Dokumente“ ablegen.
 Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop ab.
 
 ## Dateien
@@ -11,7 +12,7 @@ Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop a
 | `index.html` | Aussehen und Aufbau der App |
 | `app.js` | Logik: Tickets, Status, Statistik, Anmeldung, Abgleich |
 | `config.js` | Verbindung zu Supabase (Projekt-URL und öffentlicher Key) |
-| `supabase.sql` | Einmal in Supabase ausführen: legt die Tabelle und die Zugriffsregeln an |
+| `supabase.sql` | In Supabase ausführen: legt Tabellen, den privaten Dateispeicher und die Zugriffsregeln an. Kann gefahrlos erneut ausgeführt werden. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
 | `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
 | `vendor/` | Supabase-Bibliothek (Version 2.120.0), lokal mitgeliefert, damit die App offline startet |

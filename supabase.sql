@@ -22,3 +22,51 @@ create policy "Eigene Tickets ändern"  on public.tickets for update using (auth
 create policy "Eigene Tickets löschen" on public.tickets for delete using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.tickets to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Dokumente (Ablage für Dateien, die zu keiner bestimmten Fahrt gehören)
+-- ---------------------------------------------------------------------------
+create table if not exists public.documents (
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text not null,
+  data       jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+alter table public.documents enable row level security;
+
+drop policy if exists "Eigene Dokumente lesen" on public.documents;
+drop policy if exists "Eigene Dokumente anlegen" on public.documents;
+drop policy if exists "Eigene Dokumente ändern" on public.documents;
+drop policy if exists "Eigene Dokumente löschen" on public.documents;
+
+create policy "Eigene Dokumente lesen"   on public.documents for select using (auth.uid() = user_id);
+create policy "Eigene Dokumente anlegen" on public.documents for insert with check (auth.uid() = user_id);
+create policy "Eigene Dokumente ändern"  on public.documents for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Eigene Dokumente löschen" on public.documents for delete using (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.documents to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Privater Dateispeicher "files" (Fotos, PDFs, …), höchstens 50 MB pro Datei.
+-- Jede Datei liegt im Ordner mit der Kennung ihres Kontos; nur dieses Konto kommt heran.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('files', 'files', false, 52428800)
+on conflict (id) do update set public = false, file_size_limit = 52428800;
+
+drop policy if exists "Eigene Dateien lesen" on storage.objects;
+drop policy if exists "Eigene Dateien hochladen" on storage.objects;
+drop policy if exists "Eigene Dateien ändern" on storage.objects;
+drop policy if exists "Eigene Dateien löschen" on storage.objects;
+
+create policy "Eigene Dateien lesen" on storage.objects for select to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Eigene Dateien hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Eigene Dateien ändern" on storage.objects for update to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Eigene Dateien löschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);

@@ -25,55 +25,83 @@ function withState(t,s){return{...t,state:s,used:s==='scanned'||s==='unscanned',
 let tickets=[],filter='up',editing=null,lastDel=null,store=null,loaded=false,openPick=null;
 
 /* ---------- Speicher ----------
- Die Tickets liegen immer auch auf dem Gerät, damit die App offline funktioniert.
+ Tickets und Dokumente liegen immer auch auf dem Gerät, damit die App offline funktioniert.
  Ist Supabase eingerichtet (config.js), werden Änderungen in einer Warteschlange
- gesammelt und hochgeladen, sobald Internet da ist. */
+ gesammelt und hochgeladen, sobald Internet da ist. Dateien selbst liegen auf dem Gerät
+ in IndexedDB und online im privaten Supabase-Speicher "files". */
 const CFG=window.ZT_CONFIG||{};
 const sb=(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
-const K={list:'zt.tickets',queue:'zt.queue',owner:'zt.owner'};
+const K={list:'zt.tickets',docs:'zt.docs',queue:'zt.queue',owner:'zt.owner',up:'zt.uploads',fdel:'zt.fdel'};
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let user=null,syncing=false,lastSync=0,syncErr='',queue=ls.get(K.queue,[]);
+let docs=[],user=null,syncing=false,lastSync=0,syncErr='',docErr='';
+let queue=ls.get(K.queue,[]),uploads=ls.get(K.up,[]),fdel=ls.get(K.fdel,[]);
+const TB={tickets:{get:()=>tickets,set:a=>{tickets=a}},documents:{get:()=>docs,set:a=>{docs=a}}};
+const tbOf=o=>o.tb||'tickets';
 const opId=o=>o.op==='up'?o.t.id:o.id;
-function persist(){ls.set(K.list,tickets);ls.set(K.queue,queue)}
-function apply(o){tickets=tickets.filter(x=>x.id!==opId(o));if(o.op==='up')tickets.push(o.t)}
-function change(o){apply(o);if(sb){queue=queue.filter(q=>opId(q)!==opId(o));queue.push(o)}persist();renderAll();sync();return Promise.resolve()}
+const same=(a,b)=>tbOf(a)===tbOf(b)&&opId(a)===opId(b);
+const pending=()=>queue.length+uploads.length+fdel.length;
+function persist(){ls.set(K.list,tickets);ls.set(K.docs,docs);ls.set(K.queue,queue);ls.set(K.up,uploads);ls.set(K.fdel,fdel)}
+function apply(o){const T=TB[tbOf(o)],a=T.get().filter(x=>x.id!==opId(o));if(o.op==='up')a.push(o.t);T.set(a)}
+function change(o){apply(o);if(sb){queue=queue.filter(q=>!same(q,o));queue.push(o)}persist();renderAll();sync();return Promise.resolve()}
 store={save:t=>change({op:'up',t}),del:id=>change({op:'del',id})};
+const docStore={save:d=>change({tb:'documents',op:'up',t:d}),del:id=>change({tb:'documents',op:'del',id})};
 
+/* Gerätespeicher für Dateien (IndexedDB) */
+const idb=(()=>{let dbp;
+ const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('zugtickets',1);r.onupgradeneeded=()=>r.result.createObjectStore('blobs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('blobs',mode),q=fn(t.objectStore('blobs'));t.oncomplete=()=>res(q.result);t.onerror=()=>rej(t.error)}));
+ return{get:k=>tx('readonly',s=>s.get(k)).catch(()=>null),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k)).catch(()=>{}),clear:()=>tx('readwrite',s=>s.clear()).catch(()=>{})};
+})();
+
+async function syncFiles(){
+ for(const p of fdel.slice()){const r=await sb.storage.from('files').remove([p]);if(r.error)throw r.error;fdel=fdel.filter(x=>x!==p);persist()}
+ for(const p of uploads.slice()){
+  const b=await idb.get(p);
+  if(b){const r=await sb.storage.from('files').upload(p,b,{contentType:b.type||'application/octet-stream',upsert:true});if(r.error)throw r.error}
+  uploads=uploads.filter(x=>x!==p);persist();
+ }
+}
 async function sync(){
  if(!sb||!user||user.offline||syncing||!navigator.onLine){showSync();return}
  syncing=true;showSync();
  try{
+  await syncFiles();
   while(queue.length){
-   const o=queue[0];
+   const o=queue[0],tb=tbOf(o);
    const r=o.op==='up'
-    ?await sb.from('tickets').upsert({user_id:user.id,id:o.t.id,data:o.t,updated_at:new Date().toISOString()},{onConflict:'user_id,id'})
-    :await sb.from('tickets').delete().eq('id',o.id);
+    ?await sb.from(tb).upsert({user_id:user.id,id:o.t.id,data:o.t,updated_at:new Date().toISOString()},{onConflict:'user_id,id'})
+    :await sb.from(tb).delete().eq('id',o.id);
    if(r.error)throw r.error;
    if(queue[0]===o)queue.shift();persist();
   }
-  const{data,error}=await sb.from('tickets').select('data');
-  if(error)throw error;
-  tickets=data.map(r=>r.data);queue.forEach(apply);persist();
+  const r1=await sb.from('tickets').select('data');
+  if(r1.error)throw r1.error;
+  const r2=await sb.from('documents').select('data');
+  tickets=r1.data.map(r=>r.data);
+  if(!r2.error)docs=r2.data.map(r=>r.data);
+  docErr=r2.error?r2.error.message:'';
+  queue.forEach(apply);persist();
   lastSync=Date.now();syncErr='';renderAll();
  }catch(e){syncErr=(e&&e.message)||String(e)}
  syncing=false;showSync();
- if(queue.length&&!syncErr&&navigator.onLine)sync();
+ if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
 }
 function showSync(){
  const ind=$('#syncInd'),w=$('#where');
  let s='';
  if(!navigator.onLine)s='Offline';
  else if(syncErr)s='Sync-Fehler';
- else if(queue.length)s='Sync…';
+ else if(pending())s='Sync…';
  ind.textContent=s;ind.hidden=!s||!sb;
  if(!sb){w.textContent='Nur auf diesem Gerät gespeichert. (Online-Speicher ist noch nicht eingerichtet.)';$('#acct').hidden=true;return}
  $('#acct').hidden=!user;
  if(!user){w.textContent='Nicht angemeldet.';return}
  $('#acctMail').textContent=user.email||'';
- const parts=['Deine Tickets werden mit deinem Konto abgeglichen und sind auf jedem Gerät verfügbar, auf dem du angemeldet bist.'];
- if(queue.length)parts.push(queue.length+(queue.length===1?' Änderung wartet':' Änderungen warten')+' auf Internet.');
+ const n=pending(),parts=['Deine Tickets und Dokumente werden mit deinem Konto abgeglichen und sind auf jedem Gerät verfügbar, auf dem du angemeldet bist.'];
+ if(n)parts.push(n+(n===1?' Änderung wartet':' Änderungen warten')+' auf Internet.');
  if(lastSync)parts.push('Zuletzt abgeglichen: '+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.');
- if(syncErr)parts.push('Fehler: '+syncErr);
+ const err=syncErr||docErr;
+ if(err)parts.push('Fehler: '+err+(/documents|bucket|policy|row-level/i.test(err)?' – Bitte die Datei supabase.sql in Supabase im SQL Editor erneut ausführen.':''));
  w.textContent=parts.join(' ');
 }
 
@@ -82,13 +110,13 @@ function setUser(u){
  const prev=user&&user.id;user=u;
  if(!u){$('#login').hidden=false;showSync();return}
  $('#login').hidden=true;
- if(ls.get(K.owner,null)!==u.id){tickets=[];queue=[];ls.set(K.owner,u.id);persist()}
- else tickets=ls.get(K.list,[]);
+ if(ls.get(K.owner,null)!==u.id){tickets=[];docs=[];queue=[];uploads=[];fdel=[];idb.clear();ls.set(K.owner,u.id);persist()}
+ else{tickets=ls.get(K.list,[]);docs=ls.get(K.docs,[])}
  loaded=true;renderAll();
  if(prev!==u.id||!u.offline)sync();
 }
 async function initAuth(){
- if(!sb){tickets=ls.get(K.list,[]);loaded=true;renderAll();showSync();return}
+ if(!sb){tickets=ls.get(K.list,[]);docs=ls.get(K.docs,[]);loaded=true;renderAll();showSync();return}
  let session=null;
  try{session=(await sb.auth.getSession()).data.session}catch(e){}
  const owner=ls.get(K.owner,null);
@@ -110,10 +138,10 @@ $('#loginFrm').addEventListener('submit',async e=>{
 });
 let outArmed=0;
 $('#logout').addEventListener('click',async()=>{
- const b=$('#logout');
- if(Date.now()-outArmed>4000){outArmed=Date.now();b.textContent=queue.length?'Achtung: '+queue.length+' Änderungen nicht hochgeladen. Trotzdem abmelden?':'Wirklich abmelden? Nochmal tippen';return}
+ const b=$('#logout'),n=pending();
+ if(Date.now()-outArmed>4000){outArmed=Date.now();b.textContent=n?'Achtung: '+n+' Änderungen nicht hochgeladen. Trotzdem abmelden?':'Wirklich abmelden? Nochmal tippen';return}
  outArmed=0;b.textContent='Abmelden';
- [K.list,K.queue,K.owner].forEach(ls.del);tickets=[];queue=[];
+ Object.values(K).forEach(ls.del);tickets=[];docs=[];queue=[];uploads=[];fdel=[];idb.clear();
  try{await sb.auth.signOut({scope:'local'})}catch(e){}
  setUser(null);renderAll();
 });
@@ -125,10 +153,95 @@ window.addEventListener('offline',showSync);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
 
+/* ---------- Dateien ---------- */
+const MAXF=50*1024*1024;
+const fmtSize=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1).replace('.',',')+' MB';
+const ICON={pdf:'PDF',doc:'DOC',docx:'DOC',xls:'XLS',xlsx:'XLS',pkpass:'PASS',txt:'TXT',zip:'ZIP'};
+const fileTag=f=>ICON[(f.name.split('.').pop()||'').toLowerCase()]||(/^image\//.test(f.type)?'BILD':'DATEI');
+const thumbHtml=f=>f.thumb?`<img src="${esc(f.thumb)}" alt="">`:`<span class="ftag">${esc(fileTag(f))}</span>`;
+function loadImg(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{res(i);setTimeout(()=>URL.revokeObjectURL(u),1000)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild nicht lesbar'))};i.src=u})}
+function scaled(img,max){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
+async function addFile(file){
+ if(file.size>MAXF)throw new Error(file.name+' ist größer als 50 MB.');
+ let blob=file,thumb='';
+ if(/^image\//.test(file.type)&&file.type!=='image/gif'&&file.type!=='image/svg+xml'){
+  try{
+   const img=await loadImg(file);
+   if(file.size>2*1048576){const b=await new Promise(r=>scaled(img,2400).toBlob(r,'image/jpeg',0.88));if(b&&b.size<file.size)blob=b}
+   thumb=scaled(img,320).toDataURL('image/jpeg',0.7);
+  }catch(e){}
+ }
+ const id=uid(),safe=(file.name.replace(/[^\w.\-]+/g,'_').slice(-80))||'datei';
+ const path=((user&&user.id)||'local')+'/'+id+'-'+safe;
+ await idb.put(path,blob);
+ if(sb){uploads.push(path);persist();sync()}
+ return{id,name:file.name||'Datei',type:blob.type||file.type||'',size:blob.size,path,thumb,created:Date.now()};
+}
+function removeFiles(list){
+ if(!list||!list.length)return;
+ list.forEach(f=>{idb.del(f.path);if(uploads.includes(f.path))uploads=uploads.filter(p=>p!==f.path);else if(sb)fdel.push(f.path)});
+ persist();sync();
+}
+let delTimer=null,delFiles=[];
+function removeFilesLater(list){ // erst nach Ablauf von "Rückgängig" endgültig löschen
+ if(delTimer){clearTimeout(delTimer);removeFiles(delFiles)}
+ delFiles=list||[];delTimer=setTimeout(()=>{removeFiles(delFiles);delFiles=[];delTimer=null},6500);
+}
+async function getBlob(f){
+ const b=await idb.get(f.path);if(b)return b;
+ if(!sb)throw new Error('Datei nicht gefunden.');
+ if(!navigator.onLine)throw new Error('Ohne Internet nicht verfügbar: Diese Datei wurde auf diesem Gerät noch nie geöffnet.');
+ const r=await sb.storage.from('files').download(f.path);
+ if(r.error)throw new Error(/not.?found/i.test(r.error.message||'')?'Die Datei ist noch nicht hochgeladen. Vermutlich wartet ein anderes Gerät noch auf Internet.':r.error.message);
+ await idb.put(f.path,r.data);return r.data;
+}
+async function pickFiles(input,onEach){
+ const files=[...input.files];input.value='';
+ let ok=0;
+ for(const file of files){try{await onEach(await addFile(file));ok++}catch(e){toast(e.message||String(e))}}
+ return ok;
+}
+
+/* Betrachter für Fotos und Dateien */
+let vList=[],vIdx=0,vUrl=null,vDoc=null,vDelArmed=0;
+function openViewer(list,idx,doc){vList=list;vIdx=idx||0;vDoc=doc||null;$('#viewer').hidden=false;showV()}
+function closeViewer(){$('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}vList=[];vDoc=null}
+async function showV(){
+ const f=vList[vIdx];if(!f)return closeViewer();
+ if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}
+ $('#vName').textContent=vDoc?vDoc.title||f.name:f.name;
+ $('#vCount').textContent=vList.length>1?(vIdx+1)+' / '+vList.length:'';
+ $('#vPrev').hidden=$('#vNext').hidden=vList.length<2;
+ $('#vEdit').hidden=!vDoc;
+ if(vDoc){$('#v-title').value=vDoc.title||'';$('#v-note').value=vDoc.note||'';$('#vDel').textContent='Dokument löschen';vDelArmed=0}
+ ['#vOpen','#vDl'].forEach(s=>$(s).classList.add('off'));
+ const body=$('#vBody');body.innerHTML='<p class="vmsg">Lädt…</p>';
+ try{
+  const b=await getBlob(f);if(vList[vIdx]!==f)return;
+  vUrl=URL.createObjectURL(b);
+  if(/^image\//.test(b.type||f.type)){body.innerHTML='';const img=new Image();img.src=vUrl;img.alt=f.name;body.append(img)}
+  else body.innerHTML=`<div class="vfile">${thumbHtml(f)}<b>${esc(f.name)}</b><span>${esc(fmtSize(f.size))}</span></div>`;
+  $('#vOpen').href=vUrl;$('#vDl').href=vUrl;$('#vDl').download=f.name;
+  ['#vOpen','#vDl'].forEach(s=>$(s).classList.remove('off'));
+ }catch(e){body.innerHTML=`<p class="vmsg">${esc(e.message||e)}</p>`}
+}
+$('#vClose').addEventListener('click',closeViewer);
+$('#vPrev').addEventListener('click',()=>{vIdx=(vIdx-1+vList.length)%vList.length;showV()});
+$('#vNext').addEventListener('click',()=>{vIdx=(vIdx+1)%vList.length;showV()});
+document.addEventListener('keydown',e=>{if($('#viewer').hidden)return;if(e.key==='Escape')closeViewer();if(vList.length>1&&e.key==='ArrowLeft')$('#vPrev').click();if(vList.length>1&&e.key==='ArrowRight')$('#vNext').click()});
+$('#vSave').addEventListener('click',()=>{if(!vDoc)return;vDoc={...vDoc,title:$('#v-title').value.trim()||vDoc.file.name,note:$('#v-note').value.trim(),updated:Date.now()};docStore.save(vDoc);$('#vName').textContent=vDoc.title;toast('Dokument gespeichert.')});
+$('#vDel').addEventListener('click',()=>{
+ if(!vDoc)return;
+ if(Date.now()-vDelArmed>4000){vDelArmed=Date.now();$('#vDel').textContent='Wirklich löschen? Nochmal tippen';return}
+ const d=vDoc;closeViewer();docStore.del(d.id);removeFilesLater([d.file]);lastDel={tb:'documents',items:[d]};
+ toast('Dokument „'+(d.title||d.file.name)+'“ gelöscht.',true);
+});
+
 /* ---------- Navigation ---------- */
-const VIEWS={tickets:'Tickets',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
+const VIEWS={tickets:'Tickets',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
 function route(){
  let v=location.hash.slice(1);if(!VIEWS[v])v='tickets';
+ if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
@@ -145,6 +258,7 @@ function edit(t){editing=t;fillForm(t);go('neu')}
 /* ---------- Tickets-Ansicht ---------- */
 const asc=(a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''));
 const subline=t=>[t.train,t.time,t.tarif,t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
+const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
  const pick=openPick===t.id?`<div class="pick">${Object.entries(ST).map(([k,v])=>`<button type="button" class="s-${v.k}" data-a="set" data-s="${k}" aria-pressed="${st===k}"><i></i>${v.f}</button>`).join('')}</div>`:'';
@@ -153,7 +267,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}</div>
+  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   ${pick}</article>`;
 }
 function renderTickets(){
@@ -173,7 +287,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}</div>`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -211,6 +325,7 @@ $('#list').addEventListener('click',e=>{
  const t=tickets.find(x=>x.id===b.closest('.tk').dataset.id);if(!t)return;
  const a=b.dataset.a;
  if(a==='edit')edit(t);
+ if(a==='files')openViewer(t.files||[],0);
  if(a==='pick'){openPick=openPick===t.id?null:t.id;renderTickets()}
  if(a==='set'){openPick=null;const s=b.dataset.s;store.save(withState(t,s));if(s==='unused')toast('Als nicht benutzt markiert. Tippe aufs Ticket, um die Erstattung einzutragen.')}
 });
@@ -225,7 +340,7 @@ $('#mini').addEventListener('click',e=>{
  if(b.dataset.go==='ask'){const a=$('#askbox');if(a)a.scrollIntoView({behavior:'smooth',block:'start'});return}
  setFilter(b.dataset.go);$('.seg').scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#next').addEventListener('click',()=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(t)edit(t)});
+$('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0);else edit(t)});
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.f)));
 $('#q').addEventListener('input',renderTickets);
 
@@ -235,7 +350,24 @@ const F=['from','to','date','time','train','price','tarif','cls','seat','book','
 const curState=()=>(document.querySelector('input[name=state]:checked')||{}).value||'open';
 const syncRef=()=>{$('#refbox').hidden=curState()!=='unused'};
 $('#f-state').addEventListener('change',syncRef);
+let formFiles=[],addedNow=[],removedNow=[];
+function dropUnsaved(){removeFiles(addedNow);addedNow=[];removedNow=[]}
+function renderFormFiles(){
+ $('#fFiles').innerHTML=formFiles.map((f,i)=>`<div class="fitem"><button type="button" class="fopen" data-i="${i}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(f.name)}</b><small>${esc(fmtSize(f.size))}</small></span></button><button type="button" class="frm" data-rm="${i}" aria-label="Datei entfernen">✕</button></div>`).join('');
+}
+$('#fFiles').addEventListener('click',e=>{
+ const o=e.target.closest('[data-i]'),r=e.target.closest('[data-rm]');
+ if(o)openViewer(formFiles,+o.dataset.i);
+ if(r){const f=formFiles[+r.dataset.rm];formFiles=formFiles.filter(x=>x!==f);
+  if(addedNow.includes(f)){addedNow=addedNow.filter(x=>x!==f);removeFiles([f])}else removedNow.push(f);renderFormFiles()}
+});
+$('#fIn').addEventListener('change',async e=>{
+ $('#fBusy').hidden=false;
+ await pickFiles(e.target,f=>{formFiles.push(f);addedNow.push(f);renderFormFiles()});
+ $('#fBusy').hidden=true;
+});
 function fillForm(t){
+ formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
@@ -248,12 +380,12 @@ $('#frm').addEventListener('submit',async e=>{
  if(!v.from||!v.to||!v.date){$('#ferr').textContent='Bitte mindestens Von, Nach und Datum ausfüllen.';return}
  v.price=num(v.price);v.refAmt=num(v.refAmt);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
- const t=withState({...(editing||{}),...v,id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
- try{await store.save(t);const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
+ const t=withState({...(editing||{}),...v,files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
+ try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
 $('#delBtn').addEventListener('click',()=>{
- if(!editing)return;const t=editing;lastDel=[t];store.del(t.id);editing=null;go('tickets');
+ if(!editing)return;const t=editing;dropUnsaved();lastDel={tb:'tickets',items:[t]};store.del(t.id);removeFilesLater(t.files);editing=null;go('tickets');
  toast('Ticket '+t.from+' → '+t.to+' gelöscht.',true);
 });
 
@@ -317,15 +449,36 @@ $('#wipe').addEventListener('click',()=>{
  const b=$('#wipe');
  if(Date.now()-wipeArmed>4000){wipeArmed=Date.now();b.textContent='Wirklich alle löschen? Nochmal tippen';return}
  wipeArmed=0;b.textContent='Alle löschen…';
- lastDel=tickets.slice();lastDel.forEach(t=>store.del(t.id));toast(lastDel.length+' Tickets gelöscht.',true);
+ const all=tickets.slice();lastDel={tb:'tickets',items:all};all.forEach(t=>store.del(t.id));removeFilesLater(all.flatMap(t=>t.files||[]));toast(all.length+' Tickets gelöscht.',true);
 });
 
 /* ---------- Toast ---------- */
 let tt;
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
-$('#undo').addEventListener('click',()=>{if(lastDel){lastDel.forEach(t=>store.save(t));lastDel=null}$('#toast').classList.remove('on')});
+$('#undo').addEventListener('click',()=>{
+ if(lastDel){const st=lastDel.tb==='documents'?docStore:store;lastDel.items.forEach(x=>st.save(x));lastDel=null;if(delTimer){clearTimeout(delTimer);delTimer=null;delFiles=[]}}
+ $('#toast').classList.remove('on');
+});
 
-function renderAll(){renderTickets();renderStats()}
+/* ---------- Dokumente ---------- */
+function renderDocs(){
+ const q=$('#dq').value.trim().toLowerCase(),el=$('#docList');
+ if(!loaded){el.innerHTML='';return}
+ const arr=docs.filter(d=>!q||[d.title,d.note,d.file&&d.file.name].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
+ if(!docs.length){el.innerHTML='<div class="empty"><h3>Noch keine Dokumente</h3><p>Lege hier alles ab, was zu keiner bestimmten Fahrt gehört: BahnCard, Deutschlandticket, Rechnungen, Belege.</p></div>';return}
+ if(!arr.length){el.innerHTML='<div class="empty"><p>Kein Dokument passt zur Suche.</p></div>';return}
+ el.innerHTML=arr.map(d=>{const f=d.file||{};return `<button type="button" class="doc" data-id="${esc(d.id)}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(d.title||f.name)}</b><small>${esc([fmtSize(f.size||0),new Date(d.created||Date.now()).toLocaleDateString('de-DE'),d.note].filter(Boolean).join(' · '))}</small></span></button>`}).join('');
+}
+$('#docList').addEventListener('click',e=>{const b=e.target.closest('.doc');if(!b)return;const d=docs.find(x=>x.id===b.dataset.id);if(d&&d.file)openViewer([d.file],0,d)});
+$('#dq').addEventListener('input',renderDocs);
+$('#docIn').addEventListener('change',async e=>{
+ $('#dBusy').hidden=false;
+ const n=await pickFiles(e.target,f=>docStore.save({id:uid(),title:f.name.replace(/\.[^.]+$/,''),note:'',file:f,created:Date.now(),updated:Date.now()}));
+ $('#dBusy').hidden=true;
+ if(n)toast(n===1?'Dokument hinzugefügt.':n+' Dokumente hinzugefügt.');
+});
+
+function renderAll(){renderTickets();renderStats();renderDocs()}
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */
