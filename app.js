@@ -460,7 +460,6 @@ function renderTickets(){
  $('#mini').innerHTML=loaded?`
   <button type="button" class="s-up" data-go="up"><b>${up.length}</b><span>anstehend</span></button>
   <button type="button" class="s-ask" data-go="ask"><b>${ask.length}</b><span>zu klären</span></button>
-  <button type="button" class="s-warn" data-go="done"><b>${warn.length}</b><span>nicht kontrolliert</span></button>
   <button type="button" class="s-no" data-go="no"><b>${no.length}</b><span>nicht benutzt${no.length?' · '+esc(eur(noVal)):''}</span></button>`:'';
 
  // Zu klären
