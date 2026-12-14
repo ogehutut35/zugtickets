@@ -414,7 +414,6 @@ const subline=t=>[t.train,viaText(t),times(t),t.tarif,bcShort(t.bc),t.cls==='1'?
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
- const pick=openPick===t.id?`<div class="pick">${Object.entries(ST).map(([k,v])=>`<button type="button" class="s-${v.k}" data-a="set" data-s="${k}" aria-pressed="${st===k}"><i></i>${v.f}</button>`).join('')}</div>`:'';
  const ref=st==='unused'?`<span class="pill ref s-${t.refund==='got'?'ok':t.refund==='none'?'no':'warn'}">${esc(REF[t.refund||''])}${t.refund==='got'&&t.refAmt?' · '+esc(eur(t.refAmt)):''}</span>`:'';
  let dl='';if(delayed(t)){const m=+t.delay,due=compDue(t);
   if(compRate(m)){const k=t.comp==='got'?'ok':t.comp==='none'?'no':t.comp==='req'?'warn':'ask';
@@ -424,8 +423,8 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
-  ${pick}</article>`;
+  <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  </article>`;
 }
 function renderTickets(){
  const td=today();
@@ -455,10 +454,9 @@ function renderTickets(){
   <button type="button" class="s-no" data-go="no"><b>${no.length}</b><span>nicht benutzt${no.length?' · '+esc(eur(noVal)):''}</span></button>`:'';
 
  // Zu klären
- $('#ask').innerHTML=ask.length?`<section class="ask" id="askbox"><h3>Zu klären (${ask.length})</h3><p>Diese Fahrten liegen in der Vergangenheit. Wie war es?</p>
+ $('#ask').innerHTML=ask.length?`<section class="ask" id="askbox"><h3>Zu klären (${ask.length})</h3><p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
-   <div class="q">Bist du gefahren?</div>
-   <div class="ans"><button type="button" class="s-ok" data-s="scanned"><i></i>Ja, kontrolliert</button><button type="button" class="s-warn" data-s="unscanned"><i></i>Ja, ohne Kontrolle</button><button type="button" class="s-no" data-s="unused"><i></i>Nein, nicht benutzt</button></div></div>`).join('')}</section>`:'';
+   <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}</section>`:'';
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
@@ -483,14 +481,11 @@ $('#list').addEventListener('click',e=>{
  const a=b.dataset.a;
  if(a==='edit')showTicket(t);
  if(a==='files')openViewer(t.files||[],0,null,t);
- if(a==='pick'){openPick=openPick===t.id?null:t.id;renderTickets()}
- if(a==='set'){openPick=null;const s=b.dataset.s;store.save(withState(t,s));if(s==='unused')toast('Als nicht benutzt markiert. Tippe aufs Ticket, um die Erstattung einzutragen.')}
 });
 $('#ask').addEventListener('click',e=>{
- const b=e.target.closest('[data-s]');if(!b||!store)return;
- const t=tickets.find(x=>x.id===b.closest('.aq').dataset.id);if(!t)return;
- store.save(withState(t,b.dataset.s));
- toast(t.from+' → '+t.to+': '+ST[b.dataset.s].f+'.');
+ const a=e.target.closest('.aq');if(!a||!store)return;
+ const t=tickets.find(x=>x.id===a.dataset.id);if(!t)return;
+ if(e.target.closest('[data-ae]'))edit(t);else showTicket(t);
 });
 $('#mini').addEventListener('click',e=>{
  const b=e.target.closest('[data-go]');if(!b)return;
@@ -521,7 +516,6 @@ function renderDetail(){
    ${legsHtml(t,'nlegs')}
    ${t.files&&t.files.length?`<button type="button" class="show" data-dshow>${CLIP}Ticket zeigen</button>`:''}
   </div>
-  <div class="dstate" role="group" aria-label="Status ändern">${Object.entries(ST).map(([k,v])=>`<button type="button" class="s-${v.k}" data-ds="${k}" aria-pressed="${st===k}"><i></i>${v.l}</button>`).join('')}</div>
   <section class="dbox"><h3>Details</h3><dl class="kv">
    ${row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')}
    ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',esc(t.bc||''))}
@@ -541,7 +535,6 @@ $('#detail').addEventListener('click',async e=>{
  if(b.dataset.dedit!==undefined)edit(t);
  else if(b.dataset.dshow!==undefined)openViewer(t.files,0,null,t);
  else if(b.dataset.df!==undefined)openViewer(t.files,+b.dataset.df,null,t);
- else if(b.dataset.ds){store.save(withState(t,b.dataset.ds));toast('Status: '+ST[b.dataset.ds].f+'.')}
  else if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('Buchungsnummer kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}}
  else if(b.dataset.ddel!==undefined){toTrash('tickets',[t]);go('tickets');toast('Ticket '+t.from+' → '+t.to+' liegt jetzt im Papierkorb.',true)}
 });

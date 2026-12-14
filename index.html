@@ -435,6 +435,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .dbox .flist{display:grid;gap:8px}
 .dact{margin-top:6px}
 @media (min-width:900px){#detail{max-width:760px}.dstate{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Status nur anzeigen (ändern nur über „Ticket bearbeiten“) */
+.pill.stat{cursor:default}
+.aq{cursor:pointer}
+.askedit{width:100%;margin-top:10px;min-height:44px;background:var(--soft);box-shadow:none;font-weight:700}
+.dhero .lab{margin-bottom:2px}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -723,6 +728,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
