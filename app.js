@@ -309,7 +309,7 @@ function openViewer(list,idx,doc,ticket){
  if(vTicket){
   const t=vTicket,d=pd(t.date);
   $('#viRoute').textContent=t.from+' → '+t.to;
-  $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',t.time?'ab '+t.time:'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':'',whoLabel(t),paxLabel(t)].filter(Boolean).join(' · ');
+  $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',times(t),t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':'',whoLabel(t),paxLabel(t)].filter(Boolean).join(' · ');
   $('#viBook').textContent=t.book?'Buchung '+t.book:'';
   keepAwake();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}
@@ -381,7 +381,13 @@ const forOther=t=>t.who==='other';
 const whoLabel=t=>forOther(t)?'Für '+(t.whoName||'andere Person'):'';
 const paxList=t=>Array.isArray(t.pax)?t.pax.filter(Boolean):[];
 const paxLabel=t=>{const p=paxList(t);return p.length?'mit '+p.join(', '):''};
-const subline=t=>[t.train,t.time,t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
+/* Zeiten: Abfahrt time, geplante Ankunft arr, tatsächliche Ankunft actArr (HH:MM) */
+const toMin=x=>{const m=/^(\d{1,2}):(\d{2})/.exec(x||'');return m?+m[1]*60+ +m[2]:null};
+function spanMin(a,b){const x=toMin(a),y=toMin(b);if(x==null||y==null)return null;let d=y-x;if(d<0)d+=1440;return d} // über Mitternacht
+const fmtDur=m=>m==null?'':(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min');
+const nextDay=t=>t.time&&t.arr&&toMin(t.arr)<toMin(t.time);
+const times=t=>t.time&&t.arr?t.time+' → '+t.arr+(nextDay(t)?' (+1)':''):t.time?'ab '+t.time:t.arr?'an '+t.arr:'';
+const subline=t=>[t.train,times(t),t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
@@ -415,7 +421,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -474,7 +480,7 @@ $('#q').addEventListener('input',renderTickets);
 
 /* ---------- Formular ---------- */
 $('#f-state').innerHTML=Object.entries(ST).map(([k,v])=>`<label class="s-${v.k}"><input type="radio" name="state" value="${k}"><i></i>${v.f}</label>`).join('');
-const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt','delay','comp','compAmt'];
+const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt','delay','comp','compAmt','arr','actArr'];
 const curState=()=>(document.querySelector('input[name=state]:checked')||{}).value||'open';
 const syncRef=()=>{const s=curState();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned'&&s!=='unscanned';syncDelay()};
 function syncDelay(){
@@ -489,6 +495,15 @@ function syncDelay(){
 }
 $('#f-state').addEventListener('change',syncRef);
 ['#f-delay','#f-price'].forEach(s=>$(s).addEventListener('input',syncDelay));
+// Tatsächliche Ankunft → Verspätung in Minuten ausrechnen
+function calcDelay(){
+ const plan=$('#f-arr').value,act=$('#f-actArr').value,h=$('#actHint');
+ if(!act){h.textContent='';return}
+ if(!plan){h.textContent='Trag oben die geplante Ankunft ein, dann rechne ich die Verspätung aus.';return}
+ let d=spanMin(plan,act);if(d>720)d=0; // früher angekommen
+ $('#f-delay').value=d;h.textContent=d?`${d} Minuten später als geplant (${plan} Uhr).`:'Pünktlich oder sogar zu früh angekommen.';syncDelay();
+}
+['#f-actArr','#f-arr'].forEach(s=>$(s).addEventListener('input',calcDelay));
 let formFiles=[],addedNow=[],removedNow=[];
 function dropUnsaved(){removeFiles(addedNow);addedNow=[];removedNow=[]}
 function renderFormFiles(){
@@ -517,6 +532,7 @@ function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  $('#f-zb').checked=!!(t&&t.zb);
+ $('#actHint').textContent='';
  setWho(t&&forOther(t)?'other':'me');$('#f-whoName').value=t&&t.whoName||'';formPax=t?paxList(t).slice():[];$('#f-pax').value='';renderPax();
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();

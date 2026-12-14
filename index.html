@@ -394,6 +394,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
  nav.tabs{padding:5px;left:8px;right:8px}
  nav.tabs a{padding:0 1px;font-size:clamp(10.5px,3.1vw,12px);letter-spacing:-.02em;white-space:nowrap}
 }
+/* Datum auf dem Handy über die ganze Breite, damit Abfahrt/Ankunft nebeneinander stehen */
+.fg>.mfull{grid-column:1/-1}
+.dhint:empty{display:none}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -430,6 +433,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
  #frm .fg{grid-template-columns:repeat(4,minmax(0,1fr))}
  #frm .fg>label:nth-child(-n+2),#frm .fg>.full{grid-column:span 2}
  #frm .fg>.full:not(.refbox){grid-column:1/-1}
+ #frm .fg>.mfull{grid-column:auto}
  #frm .stack{display:flex;gap:12px}#frm .stack .btn{flex:0 0 auto;min-width:220px}
  /* Dokumente */
  #v-dokumente .drop{max-width:none}
@@ -504,8 +508,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
     <div class="fg">
      <label>Von<input id="f-from" required autocomplete="off" list="dlSt" placeholder="z. B. Köln Hbf"></label>
      <label>Nach<input id="f-to" required autocomplete="off" list="dlSt" placeholder="z. B. Berlin Hbf"></label>
-     <label>Datum<input id="f-date" type="date" required></label>
+     <label class="mfull">Datum<input id="f-date" type="date" required></label>
      <label>Abfahrt<input id="f-time" type="time"></label>
+     <label>Ankunft<input id="f-arr" type="time"></label>
      <label>Zug<input id="f-train" placeholder="ICE 945"></label>
      <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
      <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Flexpreis</option><option>Sparpreis</option><option>Super Sparpreis</option><option>Sonstiges</option></select></label>
@@ -538,7 +543,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      </fieldset>
      <div class="refbox delaybox full" id="delaybox" hidden>
       <h4>Verspätung &amp; Entschädigung</h4>
-      <label class="full">Verspätung am Ziel (Minuten)<input id="f-delay" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+      <label>Angekommen um<input id="f-actArr" type="time"></label>
+      <label>Verspätung (Min.)<input id="f-delay" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+      <p class="dhint" id="actHint"></p>
       <p class="dhint" id="delayHint"></p>
       <div class="crow" id="compRow" hidden>
        <label>Entschädigung<select id="f-comp"><option value="">Noch offen</option><option value="req">Beantragt</option><option value="got">Erhalten</option><option value="none">Abgelehnt</option></select></label>
