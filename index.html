@@ -348,6 +348,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .viewer.ctrl .vbody{background:#fff;padding:12px}
 .viewer.ctrl .vbody img{background:#fff}
 .viewer.ctrl .vbody .vfile{color:#111318}
+/* Neues Ticket: Hintergrund leicht rot getönt */
+.app{transition:background-color .25s}
+.app.adding{--bg:light-dark(#fdeeee,#261317)}
+.app.adding .topbar h1{color:var(--redink)}
+.app.adding #frm input,.app.adding #frm select,.app.adding #frm textarea,.app.adding .radios label{box-shadow:0 1px 2px var(--sh),0 0 0 1px light-dark(rgba(227,36,43,.10),rgba(255,98,103,.14))}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}

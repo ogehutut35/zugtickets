@@ -350,6 +350,7 @@ function route(){
  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':VIEWS[v];
  $('#tbBtn').hidden=v!=='neu';
+ document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;
  if(v==='einstellungen'&&sb&&user)renderMfaBox();
 }
