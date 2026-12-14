@@ -301,7 +301,7 @@ function openViewer(list,idx,doc,ticket){
  if(vTicket){
   const t=vTicket,d=pd(t.date);
   $('#viRoute').textContent=t.from+' → '+t.to;
-  $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',t.time?'ab '+t.time:'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':''].filter(Boolean).join(' · ');
+  $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',t.time?'ab '+t.time:'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':'',whoLabel(t),paxLabel(t)].filter(Boolean).join(' · ');
   $('#viBook').textContent=t.book?'Buchung '+t.book:'';
   keepAwake();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}
@@ -368,6 +368,11 @@ function edit(t){editing=t;fillForm(t);go('neu')}
 /* ---------- Tickets-Ansicht ---------- */
 const asc=(a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''));
 const bcShort=v=>v?v.replace('BahnCard ','BC '):'';
+/* Reisende: who 'me' (Standard) oder 'other' mit whoName; pax = Namen der Mitreisenden */
+const forOther=t=>t.who==='other';
+const whoLabel=t=>forOther(t)?'Für '+(t.whoName||'andere Person'):'';
+const paxList=t=>Array.isArray(t.pax)?t.pax.filter(Boolean):[];
+const paxLabel=t=>{const p=paxList(t);return p.length?'mit '+p.join(', '):''};
 const subline=t=>[t.train,t.time,t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
@@ -382,7 +387,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   ${pick}</article>`;
 }
 function renderTickets(){
@@ -402,7 +407,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -420,7 +425,7 @@ function renderTickets(){
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
- const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':''].join(' ').toLowerCase().includes(q);
+ const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':'',t.whoName,paxList(t).join(' ')].join(' ').toLowerCase().includes(q);
  let arr=tickets.filter(match);
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
  else if(filter==='done')arr=arr.filter(t=>['ok','warn'].includes(shown(t).k)).sort((a,b)=>asc(b,a));
@@ -492,10 +497,19 @@ $('#fIn').addEventListener('change',async e=>{
  await pickFiles(e.target,f=>{formFiles.push(f);addedNow.push(f);renderFormFiles()});
  $('#fBusy').hidden=true;
 });
+let formWho='me',formPax=[];
+function setWho(w){formWho=w;document.querySelectorAll('#whoSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===w));$('#whoNameL').hidden=w!=='other'}
+$('#whoSeg').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;setWho(b.dataset.who);if(formWho==='other')$('#f-whoName').focus()});
+function renderPax(){$('#paxList').innerHTML=formPax.map((n,i)=>`<span class="chip">${esc(n)}<button type="button" data-px="${i}" aria-label="${esc(n)} entfernen">✕</button></span>`).join('')}
+function addPax(){const i=$('#f-pax'),n=i.value.trim();if(!n){i.focus();return}formPax.push(n);i.value='';renderPax();i.focus()}
+$('#paxAdd').addEventListener('click',addPax);
+$('#f-pax').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPax()}});
+$('#paxList').addEventListener('click',e=>{const b=e.target.closest('[data-px]');if(b){formPax.splice(+b.dataset.px,1);renderPax()}});
 function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  $('#f-zb').checked=!!(t&&t.zb);
+ setWho(t&&forOther(t)?'other':'me');$('#f-whoName').value=t&&t.whoName||'';formPax=t?paxList(t).slice():[];$('#f-pax').value='';renderPax();
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
  $('#ferr').textContent='';$('#delBtn').hidden=!t;
@@ -508,7 +522,7 @@ $('#frm').addEventListener('submit',async e=>{
  v.price=num(v.price);v.refAmt=num(v.refAmt);v.compAmt=num(v.compAmt);
  v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
- const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
+ const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
@@ -668,7 +682,11 @@ function applyTheme(t){
 document.querySelectorAll('#themeSeg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th==='auto'?'':b.dataset.th)));
 applyTheme(document.documentElement.dataset.theme||'');
 
-function renderStations(){
+function renderPeople(){
+ const n={};allT.forEach(t=>[t.whoName,...paxList(t)].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
+ $('#dlPpl').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
+}
+function renderStations(){renderPeople();
  const n={};allT.forEach(t=>[t.from,t.to].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }

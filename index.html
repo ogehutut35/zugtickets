@@ -355,6 +355,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .delaybox .dhint{font-size:14px;color:var(--mut)}
 .delaybox .dhint b{color:var(--ink)}
 .delaybox .crow{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+/* Reisende */
+.people{display:grid;gap:8px}
+.people .flabel small{font-weight:500;color:var(--mut)}
+.seg2{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:999px;background:color-mix(in srgb,var(--c-up) 12%,var(--card));color:var(--ink);font-size:15px;font-weight:600}
+.chip button{border:0;background:transparent;color:var(--mut);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px}
+.chip button:hover{background:var(--soft)}
+.paxrow{display:flex;gap:8px;align-items:stretch}.paxrow input{flex:1 1 auto;width:auto}.paxrow .btn{flex:0 0 auto;width:auto;min-height:0;padding:0 16px;white-space:nowrap}
+.app.adding .paxrow .btn{background:var(--soft);box-shadow:none}
+.pill.who{--c:var(--c-up)}
 /* Neues Ticket: Formular als hervorgehobene Karte */
 .app.adding{--bg:light-dark(#e8ebf1,#0a0b0e)}
 .app.adding #frm .fg{background:var(--card);border-radius:26px;padding:18px 16px 20px;position:relative;overflow:hidden;
@@ -482,6 +493,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
      <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option><option>BahnCard 100</option><option>BahnCard Business</option></select></label>
      <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
+     <div class="full people">
+      <span class="flabel">Für wen ist das Ticket?</span>
+      <div class="seg seg2" id="whoSeg" role="group" aria-label="Für wen ist das Ticket">
+       <button type="button" data-who="me" aria-pressed="true">Für mich</button>
+       <button type="button" data-who="other" aria-pressed="false">Andere Person</button>
+      </div>
+      <label id="whoNameL" hidden>Name der Person<input id="f-whoName" autocomplete="off" list="dlPpl" placeholder="z. B. Anna"></label>
+      <span class="flabel">Mitreisende <small>(optional)</small></span>
+      <div class="chips" id="paxList"></div>
+      <div class="paxrow"><input id="f-pax" autocomplete="off" list="dlPpl" placeholder="Name eingeben" aria-label="Mitreisende Person"><button type="button" class="btn" id="paxAdd">+ Hinzufügen</button></div>
+     </div>
      <label class="full">Buchungsnummer<input id="f-book" autocomplete="off"></label>
      <label class="sw full"><span>Zugbindung aufgehoben<small>z. B. wegen Verspätung oder Ausfall</small></span><input id="f-zb" type="checkbox" role="switch"></label>
      <div class="full">
@@ -607,7 +629,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   </div>
  </div>
 
- <datalist id="dlSt"></datalist>
+ <datalist id="dlSt"></datalist><datalist id="dlPpl"></datalist>
  <div id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Rückgängig</button></div>
 
  <nav class="tabs" aria-label="Hauptnavigation">
