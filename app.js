@@ -419,7 +419,7 @@ const shortXfer=t=>viaList(t).filter(v=>{const m=xferMin(v);return m!=null&&m<SH
 const viaText=t=>{const v=viaList(t);return v.length?'über '+v.map(x=>x.st).join(', '):''};
 function legsHtml(t,cls){const v=viaList(t);if(!v.length)return'';
  return `<ol class="${cls}">${legs(t).map((l,i)=>`<li><b>${esc(l.train||'Zug')}</b> <span>${esc(l.from)}${l.dep?' '+esc(l.dep):''} → ${esc(l.to)}${l.arr?' '+esc(l.arr):''}</span></li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${esc(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
-const subline=t=>[t.train,viaText(t),times(t),t.tarif,bcShort(t.bc),t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
+const subline=t=>[t.train,viaText(t),times(t),t.tarif,t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
@@ -432,7 +432,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${t.bc?`<span class="pill bc">${esc(t.bc)}</span>`:''}${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   </article>`;
 }
 function renderTickets(){
@@ -452,7 +452,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span><b>${esc(bcShort(nx.bc))}</b></span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(nx.bc)}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
@@ -523,13 +523,13 @@ function renderDetail(){
   <div class="next dhero">
    <span class="lab">${esc(s.l)}${d?' · '+esc(d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})):''}</span>
    <div class="rt"><h2>${esc(t.from)}</h2><div class="arrow"></div><h2 class="r">${esc(t.to)}</h2></div>
-   <div class="info">${t.time||t.arr?`<span>${t.time?`<b>${esc(t.time)}</b>`:'?'} → ${t.arr?`<b>${esc(t.arr)}</b>`:'?'}${nextDay(t)?' (+1)':''}${dur?' · '+esc(dur):''}</span>`:''}${t.train?`<span><b>${esc(t.train)}</b></span>`:''}${t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}</div>
+   <div class="info">${t.time||t.arr?`<span>${t.time?`<b>${esc(t.time)}</b>`:'?'} → ${t.arr?`<b>${esc(t.arr)}</b>`:'?'}${nextDay(t)?' (+1)':''}${dur?' · '+esc(dur):''}</span>`:''}${t.train?`<span><b>${esc(t.train)}</b></span>`:''}${t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}${t.bc?`<span class="bcchip">${esc(t.bc)}</span>`:''}</div>
    ${legsHtml(t,'nlegs')}
    ${t.files&&t.files.length?`<button type="button" class="show" data-dshow>${CLIP}Ticket zeigen</button>`:''}
   </div>
   <section class="dbox"><h3>Details</h3><dl class="kv">
    ${row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')}
-   ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',esc(t.bc||''))}
+   ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',t.bc?`<span class="pill bc">${esc(t.bc)}</span>`:'')}
    ${row('Wagen / Platz',esc(t.seat||''))}
    ${row('Buchungsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:'')}
    ${row('Reisende Person',forOther(t)?esc(t.whoName||'Andere Person'):'Ich')}
