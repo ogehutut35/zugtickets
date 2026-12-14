@@ -450,6 +450,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .kq span:first-child{display:flex;flex-direction:column}.kq small{color:var(--mut);font-size:14px}
 .pill.s-up{--c:var(--c-up)}
 @media (min-width:900px){#v-tickets>#keep{grid-column:1/-1}}
+/* Dokumente: Abschnitte */
+.dsec{margin:18px 4px 8px}
+#docList>.dsec:first-child{margin-top:6px}
+.dhint2{margin:6px 4px 4px;color:var(--mut);font-size:14px}
+#docList>.dsec,#docList>.dhint2{grid-column:1/-1}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -741,6 +746,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

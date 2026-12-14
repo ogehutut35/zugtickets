@@ -746,11 +746,16 @@ function renderDocs(){
  const q=$('#dq').value.trim().toLowerCase(),el=$('#docList');
  if(!loaded){el.innerHTML='';return}
  const arr=docs.filter(d=>!q||[d.title,d.note,d.file&&d.file.name].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
- if(!docs.length){el.innerHTML='<div class="empty"><h3>Noch keine Dokumente</h3><p>Lege hier alles ab, was zu keiner bestimmten Fahrt gehört: BahnCard, Deutschlandticket, Rechnungen, Belege.</p></div>';return}
- if(!arr.length){el.innerHTML='<div class="empty"><p>Kein Dokument passt zur Suche.</p></div>';return}
- el.innerHTML=arr.map(d=>{const f=d.file||{};return `<button type="button" class="doc" data-id="${esc(d.id)}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(d.title||f.name)}</b><small>${esc([fmtSize(f.size||0),new Date(d.created||Date.now()).toLocaleDateString('de-DE'),d.note].filter(Boolean).join(' · '))}</small></span></button>`}).join('');
+ // Dateien, die an Tickets hängen
+ const tf=tickets.flatMap(t=>(t.files||[]).map((f,i)=>({t,f,i}))).filter(x=>!q||[x.f.name,x.t.from,x.t.to,x.t.train,x.t.book].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.t.date||'').localeCompare(a.t.date||'')||a.i-b.i);
+ const tfHtml=tf.length?`<h3 class="gh dsec">Dateien aus deinen Tickets (${tf.length})</h3>`+tf.map(x=>`<button type="button" class="doc" data-t="${esc(x.t.id)}" data-i="${x.i}"><span class="th">${thumbHtml(x.f)}</span><span class="fn"><b>${esc(x.f.name)}</b><small>${esc([x.t.from+' → '+x.t.to,fmtD(x.t.date),fmtSize(x.f.size||0)].filter(Boolean).join(' · '))}</small></span></button>`).join(''):'';
+ const anyT=tickets.some(t=>t.files&&t.files.length);
+ if(!docs.length&&!anyT){el.innerHTML='<div class="empty"><h3>Noch keine Dokumente</h3><p>Lege hier alles ab, was zu keiner bestimmten Fahrt gehört: BahnCard, Deutschlandticket, Rechnungen, Belege. Dateien, die du an Tickets hängst, erscheinen hier ebenfalls.</p></div>';return}
+ if(!arr.length&&!tf.length){el.innerHTML='<div class="empty"><p>Nichts passt zur Suche.</p></div>';return}
+ const own=docs.length?(arr.length?`<h3 class="gh dsec">Eigene Dokumente (${arr.length})</h3>`:''):(q?'':'<p class="dhint2">Eigene Dokumente: noch keine. Lege oben z. B. deine BahnCard ab.</p>');
+ el.innerHTML=own+arr.map(d=>{const f=d.file||{};return `<button type="button" class="doc" data-id="${esc(d.id)}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(d.title||f.name)}</b><small>${esc([fmtSize(f.size||0),new Date(d.created||Date.now()).toLocaleDateString('de-DE'),d.note].filter(Boolean).join(' · '))}</small></span></button>`}).join('')+tfHtml;
 }
-$('#docList').addEventListener('click',e=>{const b=e.target.closest('.doc');if(!b)return;const d=docs.find(x=>x.id===b.dataset.id);if(d&&d.file)openViewer([d.file],0,d)});
+$('#docList').addEventListener('click',e=>{const b=e.target.closest('.doc');if(!b)return;if(b.dataset.t){const t=tickets.find(x=>x.id===b.dataset.t);if(t&&t.files)openViewer(t.files,+b.dataset.i);return}const d=docs.find(x=>x.id===b.dataset.id);if(d&&d.file)openViewer([d.file],0,d)});
 $('#dq').addEventListener('input',renderDocs);
 $('#docIn').addEventListener('change',async e=>{
  $('#dBusy').hidden=false;
