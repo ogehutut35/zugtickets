@@ -29,7 +29,7 @@ function stateOf(t){if(ST[t.state])return t.state;return t.used?(t.scanned?'scan
 function shown(t){const s=stateOf(t);if(s==='open'&&t.date<today())return{k:'ask',l:'Zu klären'};return ST[s]}
 function withState(t,s){return{...t,state:s,used:s==='scanned'||s==='unscanned',scanned:s==='scanned',updated:Date.now()}}
 
-let tickets=[],filter='up',editing=null,lastDel=null,store=null,loaded=false,openPick=null;
+let detailId=null,tickets=[],filter='up',editing=null,lastDel=null,store=null,loaded=false,openPick=null;
 
 /* ---------- Speicher ----------
  Tickets und Dokumente liegen immer auch auf dem Gerät, damit die App offline funktioniert.
@@ -355,23 +355,25 @@ $('#vDel').addEventListener('click',()=>{
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS={tickets:'Tickets',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
+const VIEWS={ticket:'Ticket',tickets:'Tickets',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
 function route(){
- let v=location.hash.slice(1);if(!VIEWS[v])v='tickets';
+ let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}if(!VIEWS[v])v='tickets';
  if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?'tickets':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':VIEWS[v];
- $('#tbBtn').hidden=v!=='neu';
+ $('#tbBtn').hidden=v!=='neu'&&v!=='ticket';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':'Abbrechen';
+ if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;
  if(v==='einstellungen'&&sb&&user)renderMfaBox();
 }
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
-$('#tbBtn').addEventListener('click',()=>{editing=null;go('tickets')});
+$('#tbBtn').addEventListener('click',()=>{const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
+const showTicket=t=>go('t/'+encodeURIComponent(t.id));
 function edit(t){editing=t;fillForm(t);go('neu')}
 
 /* ---------- Tickets-Ansicht ---------- */
@@ -464,12 +466,12 @@ function renderTickets(){
  else{let last='';arr.forEach(t=>{const d=pd(t.date),g=d?d.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'';if(g!==last){html+=`<div class="gh">${esc(g)}</div>`;last=g}html+=item(t)})}
  $('#list').innerHTML=html;
 }
-function setFilter(f){filter=f;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===f));renderTickets()}
+function setFilter(f){filter=f;document.querySelectorAll('#fSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===f));renderTickets()}
 $('#list').addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||!store)return;
  const t=tickets.find(x=>x.id===b.closest('.tk').dataset.id);if(!t)return;
  const a=b.dataset.a;
- if(a==='edit')edit(t);
+ if(a==='edit')showTicket(t);
  if(a==='files')openViewer(t.files||[],0,null,t);
  if(a==='pick'){openPick=openPick===t.id?null:t.id;renderTickets()}
  if(a==='set'){openPick=null;const s=b.dataset.s;store.save(withState(t,s));if(s==='unused')toast('Als nicht benutzt markiert. Tippe aufs Ticket, um die Erstattung einzutragen.')}
@@ -483,11 +485,56 @@ $('#ask').addEventListener('click',e=>{
 $('#mini').addEventListener('click',e=>{
  const b=e.target.closest('[data-go]');if(!b)return;
  if(b.dataset.go==='ask'){const a=$('#askbox');if(a)a.scrollIntoView({behavior:'smooth',block:'start'});return}
- setFilter(b.dataset.go);$('.seg').scrollIntoView({behavior:'smooth',block:'start'});
+ setFilter(b.dataset.go);$('#fSeg').scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0,null,t);else edit(t)});
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.f)));
+$('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0,null,t);else showTicket(t)});
+document.querySelectorAll('#fSeg button').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.f)));
 $('#q').addEventListener('input',renderTickets);
+
+/* ---------- Ticket-Details ---------- */
+function renderDetail(){
+ const t=tickets.find(x=>x.id===detailId),el=$('#detail');
+ if(!t){el.innerHTML=`<div class="empty"><h3>Ticket nicht gefunden</h3><p>Vielleicht wurde es gelöscht.</p></div>`;return}
+ const d=pd(t.date),s=shown(t),st=stateOf(t),row=(k,v)=>v?`<div><dt>${k}</dt><dd>${v}</dd></div>`:'';
+ const dur=t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'';
+ let late='';
+ if(delayed(t)){const m=+t.delay,due=compDue(t),r=compRate(m);
+  late=`<section class="dbox s-warn"><h3>Verspätung</h3><dl class="kv">${row('Verspätung am Ziel',`<b>+${m} Min</b>`)}${row('Angekommen um',t.actArr?esc(t.actArr)+' Uhr':'')}
+  ${r?row('Entschädigung',{'':'noch nicht beantragt',req:'beantragt',got:'erhalten',none:'abgelehnt'}[t.comp||''])+row(t.comp==='got'?'Erhalten':'Dir stehen zu',t.comp==='got'&&t.compAmt!==''?esc(eur(t.compAmt)):due?'ca. '+esc(eur(due))+` (${r*100} %)`:'unter 4 € – keine Auszahlung'):row('Entschädigung','keine (unter 60 Minuten)')}</dl></section>`}
+ const ref=st==='unused'?`<section class="dbox s-no"><h3>Erstattung</h3><dl class="kv">${row('Stand',esc(REF[t.refund||'']))}${t.refund==='got'?row('Erstattet',esc(eur(t.refAmt))):''}</dl></section>`:'';
+ const files=t.files&&t.files.length?`<section class="dbox"><h3>Dateien (${t.files.length})</h3><div class="flist">${t.files.map((f,i)=>`<div class="fitem"><button type="button" class="fopen" data-df="${i}"><span class="th">${thumbHtml(f)}</span><span class="fn"><b>${esc(f.name)}</b><small>${esc(fmtSize(f.size))}</small></span></button></div>`).join('')}</div></section>`:'';
+ el.innerHTML=`
+  <div class="next dhero">
+   <span class="lab">${esc(s.l)}${d?' · '+esc(d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})):''}</span>
+   <div class="rt"><h2>${esc(t.from)}</h2><div class="arrow"></div><h2 class="r">${esc(t.to)}</h2></div>
+   <div class="info">${t.time||t.arr?`<span>${t.time?`<b>${esc(t.time)}</b>`:'?'} → ${t.arr?`<b>${esc(t.arr)}</b>`:'?'}${nextDay(t)?' (+1)':''}${dur?' · '+esc(dur):''}</span>`:''}${t.train?`<span><b>${esc(t.train)}</b></span>`:''}${t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}</div>
+   ${legsHtml(t,'nlegs')}
+   ${t.files&&t.files.length?`<button type="button" class="show" data-dshow>${CLIP}Ticket zeigen</button>`:''}
+  </div>
+  <div class="dstate" role="group" aria-label="Status ändern">${Object.entries(ST).map(([k,v])=>`<button type="button" class="s-${v.k}" data-ds="${k}" aria-pressed="${st===k}"><i></i>${v.l}</button>`).join('')}</div>
+  <section class="dbox"><h3>Details</h3><dl class="kv">
+   ${row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')}
+   ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',esc(t.bc||''))}
+   ${row('Wagen / Platz',esc(t.seat||''))}
+   ${row('Buchungsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:'')}
+   ${row('Reisende Person',forOther(t)?esc(t.whoName||'Andere Person'):'Ich')}
+   ${row('Mitreisende',esc(paxList(t).join(', ')))}
+   ${row('Umstiege',viaList(t).length?esc(viaList(t).map(v=>v.st).join(', ')):'')}
+   ${row('Zugbindung',t.zb?'<b>aufgehoben</b>':'')}
+  </dl></section>
+  ${late}${ref}${files}
+  ${t.note?`<section class="dbox"><h3>Notiz</h3><p class="dnote">${esc(t.note)}</p></section>`:''}
+  <div class="stack dact"><button type="button" class="btn pri" data-dedit>Ticket bearbeiten</button><button type="button" class="btn danger" data-ddel>Löschen</button></div>`;
+}
+$('#detail').addEventListener('click',async e=>{
+ const t=tickets.find(x=>x.id===detailId);if(!t||!store)return;const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.dedit!==undefined)edit(t);
+ else if(b.dataset.dshow!==undefined)openViewer(t.files,0,null,t);
+ else if(b.dataset.df!==undefined)openViewer(t.files,+b.dataset.df,null,t);
+ else if(b.dataset.ds){store.save(withState(t,b.dataset.ds));toast('Status: '+ST[b.dataset.ds].f+'.')}
+ else if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('Buchungsnummer kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}}
+ else if(b.dataset.ddel!==undefined){toTrash('tickets',[t]);go('tickets');toast('Ticket '+t.from+' → '+t.to+' liegt jetzt im Papierkorb.',true)}
+});
 
 /* ---------- Formular ---------- */
 $('#f-state').innerHTML=Object.entries(ST).map(([k,v])=>`<label class="s-${v.k}"><input type="radio" name="state" value="${k}"><i></i>${v.f}</label>`).join('');
@@ -577,7 +624,7 @@ $('#frm').addEventListener('submit',async e=>{
  v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
  const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st),who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
- try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
+ try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go(wasEdit?'t/'+encodeURIComponent(t.id):'tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
 $('#delBtn').addEventListener('click',()=>{
@@ -744,7 +791,7 @@ function renderStations(){renderPeople();
  const n={};allT.forEach(t=>[t.from,t.to,...viaList(t).map(v=>v.st)].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
-function renderAll(){renderTickets();renderStats();renderDocs();renderTrash();renderStations()}
+function renderAll(){renderTickets();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */

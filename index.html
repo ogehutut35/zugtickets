@@ -414,6 +414,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .nlegs .xf,.vlegs .xf{padding-left:12px;border-left:2px dashed rgba(255,255,255,.25);color:#aab0b8;font-size:13px;margin:2px 0 2px 4px}
 .nlegs .xf.short,.vlegs .xf.short{color:#f3c14b;border-left-color:#f3c14b}
 .vlegs{margin-top:8px}
+/* Ticket-Details */
+.dhero{cursor:default}
+.dhero .lab{text-transform:none}
+.dstate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.dstate button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:600 14px "Plus Jakarta Sans",sans-serif;cursor:pointer;box-shadow:0 1px 2px var(--sh)}
+.dstate button i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.dstate button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:inset 0 0 0 1.5px var(--c)}
+.dbox{background:var(--card);border-radius:22px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px var(--sh)}
+.dbox h3{font-size:17px;margin-bottom:8px}
+.dbox.s-warn h3{color:var(--c-warn)}.dbox.s-no h3{color:var(--c-no)}
+.kv{margin:0;display:grid}
+.kv>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:9px 0;border-top:1px solid var(--line)}
+.kv>div:first-child{border-top:0}
+.kv dt{color:var(--mut);font-size:15px}
+.kv dd{margin:0;text-align:right;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.kv .mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
+.copy{margin-left:6px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font:600 13px "Plus Jakarta Sans",sans-serif;padding:5px 10px;cursor:pointer}
+.dnote{margin:0;white-space:pre-wrap}
+.dbox .flist{display:grid;gap:8px}
+.dact{margin-top:6px}
+@media (min-width:900px){#detail{max-width:760px}.dstate{grid-template-columns:repeat(4,minmax(0,1fr))}.dact{display:flex;gap:12px}.dact .btn{flex:0 0 auto;min-width:220px}}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -509,7 +530,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
    <div id="next" class="next none"><span class="lab">Lade deine Tickets…</span></div>
    <div class="mini" id="mini"></div>
    <div id="ask"></div>
-   <div class="seg" role="group" aria-label="Filter">
+   <div class="seg" id="fSeg" role="group" aria-label="Filter">
     <button type="button" data-f="up" aria-pressed="true">Anstehend</button>
     <button type="button" data-f="done" aria-pressed="false">Gefahren</button>
     <button type="button" data-f="no" aria-pressed="false">Ungenutzt</button>
@@ -597,6 +618,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   </section>
 
   <!-- Statistik -->
+  <!-- Ticket-Details -->
+  <section class="view" id="v-ticket"><div id="detail"></div></section>
+
   <section class="view" id="v-statistik"><div id="stats"></div></section>
 
   <!-- Einstellungen -->
