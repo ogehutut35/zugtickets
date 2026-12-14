@@ -1,5 +1,11 @@
 {
 const MFA_AN=false; // Zwei-Faktor-Anmeldung in den Einstellungen anzeigen (true) oder ausblenden (false)
+/* Sicherheitsnetz: Gehört die Seite zu einer älteren Version als dieses Programm, einmal frisch neu laden. */
+if(!document.getElementById('detail')){
+ try{if(!sessionStorage.getItem('zt.reload')){sessionStorage.setItem('zt.reload','1');location.reload()}}catch(e){}
+ throw new Error('Seite und Programm passen nicht zusammen – bitte neu laden.');
+}
+try{sessionStorage.removeItem('zt.reload')}catch(e){}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n||0);
