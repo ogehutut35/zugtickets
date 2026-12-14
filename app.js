@@ -611,8 +611,10 @@ $('#viaAdd').addEventListener('click',()=>{formVia=readVia();formVia.push({});re
 $('#viaList').addEventListener('click',e=>{const b=e.target.closest('[data-vrm]');if(!b)return;formVia=readVia();formVia.splice(+b.dataset.vrm,1);renderVia()});
 $('#viaList').addEventListener('input',e=>{const r=e.target.closest('.via');if(r)viaHint(r)});
 function fillForm(t){
+ document.querySelectorAll('#frm option[data-tmp]').forEach(o=>o.remove());
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
- F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
+ F.forEach(k=>{let v=t?(t[k]??''):'';const el=$('#f-'+k);if(el.tagName==='SELECT'&&v!==''&&![...el.options].some(o=>o.value===String(v))){const o=new Option(v,v);o.dataset.tmp='1';el.add(o)} // alter Wert, der nicht mehr in der Liste steht, bleibt erhalten
+ if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  $('#f-zb').checked=!!(t&&t.zb);
  $('#actHint').textContent='';
  formVia=t?viaList(t).map(v=>({...v})):[];renderVia();
