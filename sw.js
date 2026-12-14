@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline nutzbar.
 // Eigene Dateien: erst aus dem Netz (damit Updates sofort ankommen), ohne Internet aus dem Speicher.
 // Schriften: aus dem Speicher. Anfragen an Supabase werden nicht zwischengespeichert.
-const CACHE = 'zugtickets-v1';
+const CACHE = 'zugtickets-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'vendor/supabase-2.120.0.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -18,7 +18,9 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req).then(res => {
+    // no-cache: beim Server nachfragen statt eine alte Kopie aus dem Browser-Zwischenspeicher zu nehmen
+    const fresh = req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' });
+    e.respondWith(fresh.then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true })
