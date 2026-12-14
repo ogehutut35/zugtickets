@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meine Zugtickets</title>
 <meta name="theme-color" content="#1f2328">
+<script>try{var t=localStorage.getItem('zt.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -304,6 +305,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .box .btn{background:var(--soft);box-shadow:none}
 /* Hinweise */
 #toast{border-radius:999px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#16181d;padding:6px 6px 6px 18px}
+#toast button{flex-shrink:0;white-space:nowrap}#toast.on{border-radius:22px}
 /* Anmeldung */
 .login{background:var(--bg)}
 .login .hero{border-bottom:0;border-radius:0 0 32px 32px;background:radial-gradient(120% 90% at 100% 0%,rgba(227,36,43,.6),transparent 55%),linear-gradient(160deg,var(--hero1),var(--hero2));padding-bottom:40px}
@@ -324,6 +326,28 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .qr img{width:200px;height:200px;background:#fff;border-radius:16px;padding:10px}
 .secret{display:grid;gap:8px}
 .secret code{display:block;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15px;word-break:break-all;color:var(--ink)}
+/* Darstellung */
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 0}
+/* Papierkorb */
+.titem{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.titem:first-child{border-top:0}
+.titem .fn{flex:1}
+.titem .th{width:44px;height:44px}
+.titem .ftag{font-size:10px}
+.tbtn{min-height:40px;padding:0 12px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font:600 14px "Plus Jakarta Sans",sans-serif;cursor:pointer;flex:none}
+.tbtn.tx{width:40px;padding:0;color:var(--mut)}
+.tbtn.tx.arm{width:auto;padding:0 12px;background:var(--red);color:#fff}
+.tnone{color:var(--mut);margin:0}
+/* Ticket-Modus für die Kontrolle */
+.vinfo{display:flex;flex-direction:column;gap:2px;padding:4px 16px 12px}
+.vinfo b{font:800 24px/1.15 "Plus Jakarta Sans",sans-serif;letter-spacing:-.02em}
+.vinfo span{color:#d5d9de;font-size:15px}
+.vinfo .vibook{font-weight:700;color:#fff}
+.vinfo .vibook:empty{display:none}
+.viawake{display:inline-flex;align-self:flex-start;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(63,184,120,.2);color:#7fe0a8!important;font-size:13px!important;font-weight:600}
+.viewer.ctrl .vbody{background:#fff;padding:12px}
+.viewer.ctrl .vbody img{background:#fff}
+.viewer.ctrl .vbody .vfile{color:#111318}
 </style>
 </head>
 <body>
@@ -429,6 +453,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
    <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
     <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
    </div>
+   <div class="box">
+    <h3>Darstellung</h3>
+    <div class="seg seg3" id="themeSeg" role="group" aria-label="Darstellung">
+     <button type="button" data-th="auto" aria-pressed="true">Automatisch</button>
+     <button type="button" data-th="light" aria-pressed="false">Hell</button>
+     <button type="button" data-th="dark" aria-pressed="false">Dunkel</button>
+    </div>
+   </div>
    <div class="box" id="mfaBox" hidden>
     <h3>Zwei-Faktor-Anmeldung</h3>
     <p id="mfaState">Wird geladen…</p>
@@ -459,8 +491,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
     <p class="err" id="impMsg"></p>
    </div>
    <div class="box">
+    <h3 id="trashTitle">Papierkorb</h3>
+    <div id="trashList"></div>
+    <button class="btn danger" type="button" id="trashEmpty" hidden>Papierkorb leeren</button>
+   </div>
+   <div class="box">
     <h3>Alle Tickets löschen</h3>
-    <p>Entfernt alle gespeicherten Fahrkarten.</p>
+    <p>Verschiebt alle Tickets in den Papierkorb.</p>
     <button class="btn danger" type="button" id="wipe">Alle löschen…</button>
    </div>
   </section>
@@ -468,6 +505,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
  <div class="viewer" id="viewer" hidden role="dialog" aria-label="Datei ansehen">
   <div class="vbar"><b id="vName"></b><span id="vCount"></span><button type="button" class="vbtn" id="vClose">Schließen</button></div>
+  <div class="vinfo" id="vInfo" hidden>
+   <b id="viRoute"></b>
+   <span id="viMeta"></span>
+   <span class="vibook" id="viBook"></span>
+   <span class="viawake" id="viAwake" hidden>Bildschirm bleibt an · Tipp: Helligkeit hochdrehen</span>
+  </div>
   <div class="vbody" id="vBody"></div>
   <div class="vfoot">
    <button type="button" class="vbtn" id="vPrev">‹ Zurück</button>

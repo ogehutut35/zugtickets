@@ -33,14 +33,16 @@ const CFG=window.ZT_CONFIG||{};
 const sb=(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
 const K={list:'zt.tickets',docs:'zt.docs',queue:'zt.queue',owner:'zt.owner',up:'zt.uploads',fdel:'zt.fdel'};
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let docs=[],user=null,syncing=false,lastSync=0,syncErr='',docErr='';
+let docs=[],allT=[],allD=[],user=null,syncing=false,lastSync=0,syncErr='',docErr='';
 let queue=ls.get(K.queue,[]),uploads=ls.get(K.up,[]),fdel=ls.get(K.fdel,[]);
-const TB={tickets:{get:()=>tickets,set:a=>{tickets=a}},documents:{get:()=>docs,set:a=>{docs=a}}};
+const TB={tickets:{get:()=>allT,set:a=>{allT=a;derive()}},documents:{get:()=>allD,set:a=>{allD=a;derive()}}};
+function derive(){tickets=allT.filter(t=>!t.deleted);docs=allD.filter(d=>!d.deleted)}
+function setAll(t,d){allT=t;allD=d;derive()}
 const tbOf=o=>o.tb||'tickets';
 const opId=o=>o.op==='up'?o.t.id:o.id;
 const same=(a,b)=>tbOf(a)===tbOf(b)&&opId(a)===opId(b);
 const pending=()=>queue.length+uploads.length+fdel.length;
-function persist(){ls.set(K.list,tickets);ls.set(K.docs,docs);ls.set(K.queue,queue);ls.set(K.up,uploads);ls.set(K.fdel,fdel)}
+function persist(){ls.set(K.list,allT);ls.set(K.docs,allD);ls.set(K.queue,queue);ls.set(K.up,uploads);ls.set(K.fdel,fdel)}
 function apply(o){const T=TB[tbOf(o)],a=T.get().filter(x=>x.id!==opId(o));if(o.op==='up')a.push(o.t);T.set(a)}
 function change(o){apply(o);if(sb){queue=queue.filter(q=>!same(q,o));queue.push(o)}persist();renderAll();sync();return Promise.resolve()}
 store={save:t=>change({op:'up',t}),del:id=>change({op:'del',id})};
@@ -77,13 +79,15 @@ async function sync(){
   const r1=await sb.from('tickets').select('data');
   if(r1.error)throw r1.error;
   const r2=await sb.from('documents').select('data');
-  tickets=r1.data.map(r=>r.data);
-  if(!r2.error)docs=r2.data.map(r=>r.data);
+  allT=r1.data.map(r=>r.data);
+  if(!r2.error)allD=r2.data.map(r=>r.data);
+  derive();
   docErr=r2.error?r2.error.message:'';
   queue.forEach(apply);persist();
   lastSync=Date.now();syncErr='';renderAll();
  }catch(e){syncErr=(e&&e.message)||String(e)}
  syncing=false;showSync();
+ if(!syncErr)purgeOld();
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
 }
 function showSync(){
@@ -111,13 +115,13 @@ function setUser(u){
  $('#mfa').hidden=true;
  if(!u){$('#login').hidden=false;showSync();return}
  $('#login').hidden=true;
- if(ls.get(K.owner,null)!==u.id){tickets=[];docs=[];queue=[];uploads=[];fdel=[];idb.clear();ls.set(K.owner,u.id);persist()}
- else{tickets=ls.get(K.list,[]);docs=ls.get(K.docs,[])}
- loaded=true;renderAll();
+ if(ls.get(K.owner,null)!==u.id){setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();ls.set(K.owner,u.id);persist()}
+ else setAll(ls.get(K.list,[]),ls.get(K.docs,[]));
+ loaded=true;renderAll();purgeOld();
  if(prev!==u.id||!u.offline)sync();
 }
 async function initAuth(){
- if(!sb){tickets=ls.get(K.list,[]);docs=ls.get(K.docs,[]);loaded=true;renderAll();showSync();return}
+ if(!sb){setAll(ls.get(K.list,[]),ls.get(K.docs,[]));loaded=true;renderAll();purgeOld();showSync();return}
  let session=null;
  try{session=(await sb.auth.getSession()).data.session}catch(e){}
  const owner=ls.get(K.owner,null);
@@ -221,7 +225,7 @@ $('#logout').addEventListener('click',async()=>{
  const b=$('#logout'),n=pending();
  if(Date.now()-outArmed>4000){outArmed=Date.now();b.textContent=n?'Achtung: '+n+' Änderungen nicht hochgeladen. Trotzdem abmelden?':'Wirklich abmelden? Nochmal tippen';return}
  outArmed=0;b.textContent='Abmelden';
- Object.values(K).forEach(ls.del);tickets=[];docs=[];queue=[];uploads=[];fdel=[];idb.clear();
+ Object.values(K).forEach(ls.del);setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
  try{await sb.auth.signOut({scope:'local'})}catch(e){}
  setUser(null);renderAll();
 });
@@ -262,11 +266,6 @@ function removeFiles(list){
  list.forEach(f=>{idb.del(f.path);if(uploads.includes(f.path))uploads=uploads.filter(p=>p!==f.path);else if(sb)fdel.push(f.path)});
  persist();sync();
 }
-let delTimer=null,delFiles=[];
-function removeFilesLater(list){ // erst nach Ablauf von "Rückgängig" endgültig löschen
- if(delTimer){clearTimeout(delTimer);removeFiles(delFiles)}
- delFiles=list||[];delTimer=setTimeout(()=>{removeFiles(delFiles);delFiles=[];delTimer=null},6500);
-}
 async function getBlob(f){
  const b=await idb.get(f.path);if(b)return b;
  if(!sb)throw new Error('Datei nicht gefunden.');
@@ -283,9 +282,30 @@ async function pickFiles(input,onEach){
 }
 
 /* Betrachter für Fotos und Dateien */
-let vList=[],vIdx=0,vUrl=null,vDoc=null,vDelArmed=0;
-function openViewer(list,idx,doc){vList=list;vIdx=idx||0;vDoc=doc||null;$('#viewer').hidden=false;showV()}
-function closeViewer(){$('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}vList=[];vDoc=null}
+let vList=[],vIdx=0,vUrl=null,vDoc=null,vDelArmed=0,vTicket=null,wake=null;
+/* Ticket-Modus für die Kontrolle: Bildschirm bleibt an, Vollbild, Fahrtdaten groß darüber */
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;showAwake()})}}catch(e){}showAwake()}
+function letSleep(){if(wake){wake.release().catch(()=>{});wake=null}}
+function showAwake(){$('#viAwake').hidden=!wake}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vTicket&&!$('#viewer').hidden)keepAwake()});
+function openViewer(list,idx,doc,ticket){
+ vList=list;vIdx=idx||0;vDoc=doc||null;vTicket=ticket||null;
+ const v=$('#viewer');v.classList.toggle('ctrl',!!vTicket);v.hidden=false;$('#vInfo').hidden=!vTicket;
+ if(vTicket){
+  const t=vTicket,d=pd(t.date);
+  $('#viRoute').textContent=t.from+' → '+t.to;
+  $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',t.time?'ab '+t.time:'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':''].filter(Boolean).join(' · ');
+  $('#viBook').textContent=t.book?'Buchung '+t.book:'';
+  keepAwake();
+  try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}
+ }
+ showV();
+}
+function closeViewer(){
+ $('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}
+ if(vTicket){letSleep();try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+ vList=[];vDoc=null;vTicket=null;
+}
 async function showV(){
  const f=vList[vIdx];if(!f)return closeViewer();
  if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}
@@ -303,6 +323,7 @@ async function showV(){
   else body.innerHTML=`<div class="vfile">${thumbHtml(f)}<b>${esc(f.name)}</b><span>${esc(fmtSize(f.size))}</span></div>`;
   $('#vOpen').href=vUrl;$('#vDl').href=vUrl;$('#vDl').download=f.name;
   ['#vOpen','#vDl'].forEach(s=>$(s).classList.remove('off'));
+  const isImg=/^image\//.test(b.type||f.type);['#vOpen','#vDl'].forEach(s=>{$(s).hidden=!!vTicket&&isImg});
  }catch(e){body.innerHTML=`<p class="vmsg">${esc(e.message||e)}</p>`}
 }
 $('#vClose').addEventListener('click',closeViewer);
@@ -313,8 +334,8 @@ $('#vSave').addEventListener('click',()=>{if(!vDoc)return;vDoc={...vDoc,title:$(
 $('#vDel').addEventListener('click',()=>{
  if(!vDoc)return;
  if(Date.now()-vDelArmed>4000){vDelArmed=Date.now();$('#vDel').textContent='Wirklich löschen? Nochmal tippen';return}
- const d=vDoc;closeViewer();docStore.del(d.id);removeFilesLater([d.file]);lastDel={tb:'documents',items:[d]};
- toast('Dokument „'+(d.title||d.file.name)+'“ gelöscht.',true);
+ const d=vDoc;closeViewer();toTrash('documents',[d]);
+ toast('„'+(d.title||d.file.name)+'“ liegt jetzt im Papierkorb.',true);
 });
 
 /* ---------- Navigation ---------- */
@@ -407,7 +428,7 @@ $('#list').addEventListener('click',e=>{
  const t=tickets.find(x=>x.id===b.closest('.tk').dataset.id);if(!t)return;
  const a=b.dataset.a;
  if(a==='edit')edit(t);
- if(a==='files')openViewer(t.files||[],0);
+ if(a==='files')openViewer(t.files||[],0,null,t);
  if(a==='pick'){openPick=openPick===t.id?null:t.id;renderTickets()}
  if(a==='set'){openPick=null;const s=b.dataset.s;store.save(withState(t,s));if(s==='unused')toast('Als nicht benutzt markiert. Tippe aufs Ticket, um die Erstattung einzutragen.')}
 });
@@ -422,7 +443,7 @@ $('#mini').addEventListener('click',e=>{
  if(b.dataset.go==='ask'){const a=$('#askbox');if(a)a.scrollIntoView({behavior:'smooth',block:'start'});return}
  setFilter(b.dataset.go);$('.seg').scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0);else edit(t)});
+$('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0,null,t);else edit(t)});
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.f)));
 $('#q').addEventListener('input',renderTickets);
 
@@ -468,8 +489,8 @@ $('#frm').addEventListener('submit',async e=>{
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
 $('#delBtn').addEventListener('click',()=>{
- if(!editing)return;const t=editing;dropUnsaved();lastDel={tb:'tickets',items:[t]};store.del(t.id);removeFilesLater(t.files);editing=null;go('tickets');
- toast('Ticket '+t.from+' → '+t.to+' gelöscht.',true);
+ if(!editing)return;const t=editing;dropUnsaved();toTrash('tickets',[t]);editing=null;go('tickets');
+ toast('Ticket '+t.from+' → '+t.to+' liegt jetzt im Papierkorb.',true);
 });
 
 /* ---------- Statistik ---------- */
@@ -532,14 +553,14 @@ $('#wipe').addEventListener('click',()=>{
  const b=$('#wipe');
  if(Date.now()-wipeArmed>4000){wipeArmed=Date.now();b.textContent='Wirklich alle löschen? Nochmal tippen';return}
  wipeArmed=0;b.textContent='Alle löschen…';
- const all=tickets.slice();lastDel={tb:'tickets',items:all};all.forEach(t=>store.del(t.id));removeFilesLater(all.flatMap(t=>t.files||[]));toast(all.length+' Tickets gelöscht.',true);
+ const all=tickets.slice();toTrash('tickets',all);toast(all.length+' Tickets liegen jetzt im Papierkorb.',true);
 });
 
 /* ---------- Toast ---------- */
 let tt;
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#undo').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
 $('#undo').addEventListener('click',()=>{
- if(lastDel){const st=lastDel.tb==='documents'?docStore:store;lastDel.items.forEach(x=>st.save(x));lastDel=null;if(delTimer){clearTimeout(delTimer);delTimer=null;delFiles=[]}}
+ if(lastDel){lastDel.items.forEach(x=>restore(lastDel.tb,x));lastDel=null}
  $('#toast').classList.remove('on');
 });
 
@@ -561,7 +582,58 @@ $('#docIn').addEventListener('change',async e=>{
  if(n)toast(n===1?'Dokument hinzugefügt.':n+' Dokumente hinzugefügt.');
 });
 
-function renderAll(){renderTickets();renderStats();renderDocs()}
+/* ---------- Papierkorb ---------- */
+const TRASH_DAYS=30;
+const stOf=tb=>tb==='documents'?docStore:store;
+function trashItems(){return[...allT.filter(t=>t.deleted).map(x=>({tb:'tickets',x})),...allD.filter(d=>d.deleted).map(x=>({tb:'documents',x}))].sort((a,b)=>b.x.deleted-a.x.deleted)}
+function toTrash(tb,items){const now=Date.now();items.forEach(x=>stOf(tb).save({...x,deleted:now}));lastDel={tb,items}}
+function restore(tb,x){const{deleted,...r}=x;stOf(tb).save({...r,updated:Date.now()})}
+function hardDelete(tb,x){stOf(tb).del(x.id);removeFiles(tb==='documents'?[x.file].filter(Boolean):(x.files||[]))}
+let purging=false;
+function purgeOld(){ // nach 30 Tagen endgültig löschen
+ if(purging)return;purging=true;
+ const lim=Date.now()-TRASH_DAYS*864e5;
+ trashItems().filter(i=>i.x.deleted<lim).forEach(i=>hardDelete(i.tb,i.x));
+ purging=false;
+}
+function renderTrash(){
+ const items=trashItems(),el=$('#trashList');
+ $('#trashTitle').textContent=items.length?'Papierkorb ('+items.length+')':'Papierkorb';
+ $('#trashEmpty').hidden=!items.length;$('#trashEmpty').textContent='Papierkorb leeren';emptyArmed=0;
+ if(!items.length){el.innerHTML='<p class="tnone">Leer. Gelöschte Tickets und Dokumente landen hier und werden nach '+TRASH_DAYS+' Tagen endgültig entfernt.</p>';return}
+ el.innerHTML=items.map(({tb,x})=>{
+  const left=Math.max(0,TRASH_DAYS-Math.floor((Date.now()-x.deleted)/864e5));
+  const name=tb==='documents'?(x.title||(x.file&&x.file.name)||'Dokument'):x.from+' → '+x.to;
+  const what=tb==='documents'?'Dokument':'Ticket '+(pd(x.date)?pd(x.date).toLocaleDateString('de-DE'):'');
+  const th=tb==='documents'&&x.file?thumbHtml(x.file):'<span class="ftag">'+(tb==='documents'?'DOK':'TICKET')+'</span>';
+  return `<div class="titem" data-tb="${tb}" data-id="${esc(x.id)}"><span class="th">${th}</span><span class="fn"><b>${esc(name)}</b><small>${esc(what)} · noch ${left} ${left===1?'Tag':'Tage'}</small></span><button type="button" class="tbtn" data-r>Zurückholen</button><button type="button" class="tbtn tx" data-x aria-label="Endgültig löschen">✕</button></div>`;
+ }).join('');
+}
+$('#trashList').addEventListener('click',e=>{
+ const row=e.target.closest('.titem');if(!row)return;
+ const tb=row.dataset.tb,x=(tb==='documents'?allD:allT).find(i=>i.id===row.dataset.id);if(!x)return;
+ if(e.target.closest('[data-r]')){restore(tb,x);toast((tb==='documents'?'Dokument':'Ticket')+' ist zurück.')}
+ const b=e.target.closest('[data-x]');
+ if(b){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Endgültig?';b.classList.add('arm');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕';b.classList.remove('arm')}},4000);return}
+  hardDelete(tb,x);toast('Endgültig gelöscht.')}
+});
+let emptyArmed=0;
+$('#trashEmpty').addEventListener('click',()=>{
+ const b=$('#trashEmpty');
+ if(Date.now()-emptyArmed>4000){emptyArmed=Date.now();b.textContent='Alles endgültig löschen? Nochmal tippen';return}
+ const items=trashItems();items.forEach(i=>hardDelete(i.tb,i.x));toast(items.length+' Einträge endgültig gelöscht.');
+});
+
+/* ---------- Hell / Dunkel ---------- */
+function applyTheme(t){
+ if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+ try{if(t==='light'||t==='dark')localStorage.setItem('zt.theme',t);else localStorage.removeItem('zt.theme')}catch(e){}
+ document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===(t||'auto')));
+}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th==='auto'?'':b.dataset.th)));
+applyTheme(document.documentElement.dataset.theme||'');
+
+function renderAll(){renderTickets();renderStats();renderDocs();renderTrash()}
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */
