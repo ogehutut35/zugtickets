@@ -635,6 +635,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <button type="button" data-th="dark" aria-pressed="false">Dunkel</button>
     </div>
    </div>
+   <div class="box">
+    <h3>Bildqualität</h3>
+    <div class="seg seg3" id="qSeg" role="group" aria-label="Bildqualität">
+     <button type="button" data-q="klein" aria-pressed="true">Sparsam</button>
+     <button type="button" data-q="mittel" aria-pressed="false">Mittel</button>
+     <button type="button" data-q="original" aria-pressed="false">Original</button>
+    </div>
+    <p id="qInfo" style="margin:10px 0 0"></p>
+   </div>
    <div class="box" id="mfaBox" hidden>
     <h3>Zwei-Faktor-Anmeldung</h3>
     <p id="mfaState">Wird geladen…</p>
@@ -714,6 +723,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

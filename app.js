@@ -266,13 +266,16 @@ const fileTag=f=>ICON[(f.name.split('.').pop()||'').toLowerCase()]||(/^image\//.
 const thumbHtml=f=>f.thumb?`<img src="${esc(f.thumb)}" alt="">`:`<span class="ftag">${esc(fileTag(f))}</span>`;
 function loadImg(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{res(i);setTimeout(()=>URL.revokeObjectURL(u),1000)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild nicht lesbar'))};i.src=u})}
 function scaled(img,max){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
+/* Bildqualität (pro Gerät): klein = sparsam, mittel, original */
+const IMGQ={klein:{max:1600,q:.72,from:300*1024},mittel:{max:2400,q:.85,from:1048576},original:null};
+const imgQ=()=>{const v=localStorage.getItem('zt.imgq');return v in IMGQ?v:'klein'};
 async function addFile(file){
  if(file.size>MAXF)throw new Error(file.name+' ist größer als 50 MB.');
  let blob=file,thumb='';
  if(/^image\//.test(file.type)&&file.type!=='image/gif'&&file.type!=='image/svg+xml'){
   try{
    const img=await loadImg(file);
-   if(file.size>2*1048576){const b=await new Promise(r=>scaled(img,2400).toBlob(r,'image/jpeg',0.88));if(b&&b.size<file.size)blob=b}
+   const q=IMGQ[imgQ()];if(q&&file.size>q.from){const b=await new Promise(r=>scaled(img,q.max).toBlob(r,'image/jpeg',q.q));if(b&&b.size<file.size)blob=b}
    thumb=scaled(img,320).toDataURL('image/jpeg',0.7);
   }catch(e){}
  }
@@ -280,7 +283,8 @@ async function addFile(file){
  const path=((user&&user.id)||'local')+'/'+id+'-'+safe;
  await idb.put(path,blob);
  if(sb){uploads.push(path);persist();sync()}
- return{id,name:file.name||'Datei',type:blob.type||file.type||'',size:blob.size,path,thumb,created:Date.now()};
+ const nm=(file.name||'Datei').replace(/\.(png|heic|heif|webp|jpe?g)$/i,'')+(blob!==file&&blob.type==='image/jpeg'?'.jpg':(file.name||'').match(/\.[^.]+$/)?.[0]||'');
+ return{id,name:blob===file?(file.name||'Datei'):nm,type:blob.type||file.type||'',size:blob.size,path,thumb,created:Date.now()};
 }
 function removeFiles(list){
  if(!list||!list.length)return;
@@ -789,6 +793,10 @@ function applyTheme(t){
  document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===(t||'auto')));
 }
 document.querySelectorAll('#themeSeg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th==='auto'?'':b.dataset.th)));
+function showImgQ(){const v=imgQ();document.querySelectorAll('#qSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===v));
+ $('#qInfo').textContent={klein:'Fotos werden auf 1600 Pixel verkleinert, meist 150–400 KB pro Foto. QR-Codes bleiben gut lesbar.',mittel:'Fotos über 1 MB werden auf 2400 Pixel verkleinert, meist 400 KB–1 MB pro Foto.',original:'Fotos werden nie verkleinert, oft 3–8 MB pro Foto.'}[v]+' Gilt für neu hinzugefügte Bilder. PDFs bleiben immer unverändert.'}
+document.querySelectorAll('#qSeg button').forEach(b=>b.addEventListener('click',()=>{localStorage.setItem('zt.imgq',b.dataset.q);showImgQ()}));
+showImgQ();
 applyTheme(document.documentElement.dataset.theme||'');
 
 function renderPeople(){
