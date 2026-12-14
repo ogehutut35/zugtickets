@@ -355,11 +355,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .delaybox .dhint{font-size:14px;color:var(--mut)}
 .delaybox .dhint b{color:var(--ink)}
 .delaybox .crow{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-/* Neues Ticket: Hintergrund leicht rot getönt */
-.app{transition:background-color .25s}
-.app.adding{--bg:light-dark(#fdeeee,#2c1217);--card:light-dark(#ffffff,#2a1a1e);--soft:light-dark(#eceef2,#3a2328)}
-.app.adding .topbar h1{color:var(--redink)}
-.app.adding #frm input,.app.adding #frm select,.app.adding #frm textarea,.app.adding .radios label{box-shadow:0 1px 2px var(--sh),0 0 0 1px light-dark(rgba(227,36,43,.10),rgba(255,98,103,.30))}
+/* Neues Ticket: Formular als hervorgehobene Karte */
+.app.adding{--bg:light-dark(#e8ebf1,#0a0b0e)}
+.app.adding #frm .fg{background:var(--card);border-radius:26px;padding:18px 16px 20px;position:relative;overflow:hidden;
+ box-shadow:0 1px 2px var(--sh),0 14px 36px light-dark(rgba(17,24,39,.10),rgba(0,0,0,.55));border:1px solid light-dark(transparent,#262b32)}
+.app.adding #frm .fg::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#f0444a,#c8151c 60%,transparent)}
+.app.adding #frm .fg input,.app.adding #frm .fg select,.app.adding #frm .fg textarea{background:var(--soft);box-shadow:none}
+.app.adding #frm .fg input:focus,.app.adding #frm .fg select:focus,.app.adding #frm .fg textarea:focus{background:var(--card)}
+.app.adding #frm .sw,.app.adding #frm .radios label{background:var(--soft);box-shadow:none}
+.app.adding #frm .refbox input,.app.adding #frm .refbox select{background:var(--card)}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
