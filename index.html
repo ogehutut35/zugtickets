@@ -389,6 +389,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 /* Kopfzeile: Knöpfe nicht quetschen */
 .topbar .tb,#syncInd{flex:none;white-space:nowrap}
 .topbar h1{flex:1 1 auto;min-width:0}
+/* Tab-Leiste: Beschriftungen passen auch auf schmale Handys */
+@media (max-width:899px){
+ nav.tabs{padding:5px;left:8px;right:8px}
+ nav.tabs a{padding:0 1px;font-size:clamp(10.5px,3.1vw,12px);letter-spacing:-.02em;white-space:nowrap}
+}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
