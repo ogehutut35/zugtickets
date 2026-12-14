@@ -1,4 +1,5 @@
 {
+const MFA_AN=false; // Zwei-Faktor-Anmeldung in den Einstellungen anzeigen (true) oder ausblenden (false)
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n||0);
@@ -164,7 +165,7 @@ $('#mfaOut').addEventListener('click',async()=>{try{await sb.auth.signOut({scope
 
 let mfaPending=null,mfaOffArmed=0;
 async function renderMfaBox(){
- const box=$('#mfaBox');box.hidden=!sb||!user||!!user.offline;if(box.hidden)return;
+ const box=$('#mfaBox');box.hidden=!MFA_AN||!sb||!user||!!user.offline;if(box.hidden)return;
  $('#mfaSetup').hidden=true;
  const st=$('#mfaState'),on=$('#mfaOn'),off=$('#mfaOff');
  try{
