@@ -418,7 +418,7 @@ function renderTickets(){
  const msg={up:'Keine anstehenden Fahrten.',done:'Noch keine gefahrenen Tickets.',no:'Keine ungenutzten Tickets – sehr gut.',all:'Kein Ticket passt.'};
  let html='';
  if(!loaded)html='';
- else if(!tickets.length)html=`<div class="empty"><h3>Noch keine Tickets</h3><p>Tippe unten auf <b>Neu</b>, um deine erste Fahrkarte einzutragen.</p></div>`;
+ else if(!tickets.length)html=`<div class="empty"><h3>Noch keine Tickets</h3><p>Tippe auf <b>Neu</b>, um deine erste Fahrkarte einzutragen.</p></div>`;
  else if(!arr.length)html=`<div class="empty"><p>${q?'Kein Ticket passt zur Suche.':msg[filter]}</p></div>`;
  else{let last='';arr.forEach(t=>{const d=pd(t.date),g=d?d.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'';if(g!==last){html+=`<div class="gh">${esc(g)}</div>`;last=g}html+=item(t)})}
  $('#list').innerHTML=html;
