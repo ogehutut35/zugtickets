@@ -465,6 +465,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .bcchip{display:inline-flex;align-items:center;gap:6px;background:#2f6fe4;color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:3px 10px}
 .bcchip::before{content:"";width:13px;height:9px;border-radius:2px;border:1.5px solid currentColor}
 .kv .pill.bc{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 10px;border-radius:999px;font-size:14px}
+/* Dateien sortieren */
+.fmove{display:flex;flex-direction:column;gap:2px;flex:none}
+.fmv{width:38px;height:28px;min-height:0;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1;cursor:pointer}
+.fmv:disabled{opacity:.3;cursor:default}
+.fmv:not(:disabled):hover{background:color-mix(in srgb,var(--c-up) 15%,var(--soft))}
+.fitem .fn small{white-space:normal}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -756,6 +762,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
