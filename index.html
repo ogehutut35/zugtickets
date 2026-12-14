@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Zugtickets">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f3f5,#0b0c0e);--app:light-dark(#ffffff,#141619);--ink:light-dark(#16181b,#eef0f2);--mut:light-dark(#5b6168,#a3a9b0);
@@ -24,12 +24,12 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Plus Jakarta Sans",system-ui,sans-serif;line-height:1.1;margin:0}
 .app{height:100%;max-width:560px;margin:0 auto;background:var(--app);display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.12)}
 .topbar{background:var(--dark);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:5px solid var(--red)}
 .topbar h1{font-size:26px;font-weight:800}
-.topbar .tb{min-height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font:600 15px "Red Hat Text",sans-serif;cursor:pointer}
+.topbar .tb{min-height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font:600 15px "Plus Jakarta Sans",sans-serif;cursor:pointer}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .view{display:none;padding:18px 16px 28px}
 .view.on{display:block}
@@ -57,42 +57,42 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .mini button,.mini div{background:var(--soft);border:0;border-radius:14px;padding:10px 14px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border-left:5px solid var(--c)}
 .mini div{cursor:default;border-left:0}
-.mini b{display:block;font:800 24px "Red Hat Display",sans-serif;color:var(--c,var(--ink))}
+.mini b{display:block;font:800 24px "Plus Jakarta Sans",sans-serif;color:var(--c,var(--ink))}
 .mini span{font-size:14px;color:var(--mut)}
 /* Zu klären */
 .ask{border:2px solid var(--c-ask);border-radius:18px;padding:14px;margin-bottom:18px}
 .ask>h3{font-size:19px;color:var(--c-ask);margin-bottom:2px}
 .ask>p{margin:0 0 10px;color:var(--mut);font-size:15px}
 .aq{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
-.aq h4{margin:0;font:700 16px "Red Hat Display",sans-serif;overflow-wrap:anywhere}
+.aq h4{margin:0;font:700 16px "Plus Jakarta Sans",sans-serif;overflow-wrap:anywhere}
 .aq .sub{font-size:14px;color:var(--mut);margin:2px 0 8px}
 .aq .q{font-weight:600;font-size:15px;margin-bottom:8px}
 .ans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.ans button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 14px/1.15 "Red Hat Text",sans-serif;padding:4px 6px;cursor:pointer}
+.ans button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 14px/1.15 "Plus Jakarta Sans",sans-serif;padding:4px 6px;cursor:pointer}
 .ans button i{display:block;width:10px;height:10px;border-radius:50%;background:var(--c);margin:0 auto 4px}
 /* Filter */
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin-bottom:10px}
-.seg button{border:0;background:transparent;min-height:40px;border-radius:9px;font:600 14px "Red Hat Text",sans-serif;color:var(--mut);cursor:pointer;padding:0 2px}
+.seg button{border:0;background:transparent;min-height:40px;border-radius:9px;font:600 14px "Plus Jakarta Sans",sans-serif;color:var(--mut);cursor:pointer;padding:0 2px}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 #q{width:100%;margin-bottom:14px}
 /* Ticket-Liste */
 .tk{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:16px;padding:12px;margin-bottom:10px}
 .date{background:var(--soft);border-radius:12px;text-align:center;padding:6px 0;line-height:1.1}
-.date b{display:block;font:800 22px "Red Hat Display",sans-serif}
+.date b{display:block;font:800 22px "Plus Jakarta Sans",sans-serif}
 .date span{font-size:13px;color:var(--mut);font-weight:600}
 .tk .mid{cursor:pointer}
 .tk h3{font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .tk .sub{font-size:14px;color:var(--mut);margin-top:2px}
-.tk .pr{font:800 17px "Red Hat Display",sans-serif;text-align:right;white-space:nowrap}
+.tk .pr{font:800 17px "Plus Jakarta Sans",sans-serif;text-align:right;white-space:nowrap}
 .tk .row2{grid-column:2/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--c);background:transparent;color:var(--c);font:700 14px "Red Hat Text",sans-serif;cursor:pointer}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--c);background:transparent;color:var(--c);font:700 14px "Plus Jakarta Sans",sans-serif;cursor:pointer}
 .pill i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .pill.ref{border-style:dashed;cursor:default}
 .pick{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:6px}
-.pick button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 14px "Red Hat Text",sans-serif;display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;text-align:left}
+.pick button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 14px "Plus Jakarta Sans",sans-serif;display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;text-align:left}
 .pick button i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .pick button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
-.gh{font:700 15px "Red Hat Display",sans-serif;color:var(--mut);margin:18px 0 8px}
+.gh{font:700 15px "Plus Jakarta Sans",sans-serif;color:var(--mut);margin:18px 0 8px}
 .empty{text-align:center;padding:30px 12px;color:var(--mut)}
 .empty h3{color:var(--ink);font-size:22px;margin-bottom:6px}
 /* Statusfarben */
@@ -101,7 +101,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .full{grid-column:1/-1}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
-input,select,textarea{font:16px "Red Hat Text",sans-serif;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+input,select,textarea{font:16px "Plus Jakarta Sans",sans-serif;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
 textarea{min-height:76px;resize:vertical}
 fieldset{border:0;padding:0;margin:0}
 legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6px}
@@ -111,9 +111,9 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .radios input{width:20px;height:20px;min-height:0;accent-color:var(--c);flex:none;margin:0}
 .radios i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .refbox{background:var(--soft);border-radius:14px;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.refbox h4{grid-column:1/-1;margin:0;font:700 16px "Red Hat Display",sans-serif;color:var(--c-no)}
+.refbox h4{grid-column:1/-1;margin:0;font:700 16px "Plus Jakarta Sans",sans-serif;color:var(--c-no)}
 .refbox p{grid-column:1/-1;margin:0;font-size:14px;color:var(--mut)}
-.btn{font:600 16px "Red Hat Text",sans-serif;min-height:50px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;width:100%}
+.btn{font:600 16px "Plus Jakarta Sans",sans-serif;min-height:50px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;width:100%}
 .pri{background:var(--red);border-color:var(--red);color:#fff}
 .danger{color:var(--redink)}
 .err{color:var(--redink);font-size:14px;min-height:1.4em;margin:8px 0}
@@ -121,7 +121,7 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 /* Statistik */
 .big{background:var(--dark);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px}
 .big span{color:#b9bec5;font-size:14px}
-.big b{display:block;font:800 40px/1.1 "Red Hat Display",sans-serif;color:#ff7a7e}
+.big b{display:block;font:800 40px/1.1 "Plus Jakarta Sans",sans-serif;color:#ff7a7e}
 .big p{margin:6px 0 0;color:#d5d9de;font-size:15px}
 .sec{font-size:19px;font-weight:800;margin:22px 0 10px}
 .stbar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:var(--soft);margin-bottom:10px}
@@ -131,7 +131,7 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .legend i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .legend b{margin-left:auto}
 .money{border:2px solid var(--c-no);border-radius:16px;padding:14px}
-.money .tot{font:800 28px "Red Hat Display",sans-serif}
+.money .tot{font:800 28px "Plus Jakarta Sans",sans-serif}
 .money .rows div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .money .rows b{white-space:nowrap}
 .bars .row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
@@ -147,7 +147,7 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .box p{margin:0 0 10px;color:var(--mut);font-size:15px}
 #toast{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--dark);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);z-index:5}
 #toast.on{display:flex}
-#toast button{background:transparent;color:#ff8a8e;border:0;min-height:40px;font:600 15px "Red Hat Text",sans-serif;padding:0 10px;cursor:pointer}
+#toast button{background:transparent;color:#ff8a8e;border:0;min-height:40px;font:600 15px "Plus Jakarta Sans",sans-serif;padding:0 10px;cursor:pointer}
 /* Sync-Anzeige und Anmeldung */
 #syncInd{font-size:13px;font-weight:600;background:rgba(255,255,255,.14);border-radius:999px;padding:4px 10px;margin-left:auto}
 .topbar .tb{margin-left:8px}
@@ -161,7 +161,7 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 /* Dateien */
 .th{width:52px;height:52px;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none}
 .th img{width:100%;height:100%;object-fit:cover}
-.ftag{font:800 12px "Red Hat Display",sans-serif;color:var(--mut);letter-spacing:.02em}
+.ftag{font:800 12px "Plus Jakarta Sans",sans-serif;color:var(--mut);letter-spacing:.02em}
 .fn{display:flex;flex-direction:column;min-width:0;text-align:left}
 .fn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fn small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -174,10 +174,10 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .busy{font-size:14px;color:var(--mut);margin:6px 0 0}
 .pill.clip{--c:var(--mut);font-weight:600}
 .pill svg,.show svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.next .show{margin-top:14px;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#fff;color:#1f2328;font:700 15px "Red Hat Text",sans-serif;cursor:pointer}
+.next .show{margin-top:14px;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#fff;color:#1f2328;font:700 15px "Plus Jakarta Sans",sans-serif;cursor:pointer}
 /* Dokumente */
-.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:2px dashed var(--line);border-radius:18px;background:var(--soft);color:var(--ink);font:700 18px "Red Hat Display",sans-serif;cursor:pointer;text-align:center;padding:16px;margin-bottom:12px}
-.drop span{font:500 14px "Red Hat Text",sans-serif;color:var(--mut)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:2px dashed var(--line);border-radius:18px;background:var(--soft);color:var(--ink);font:700 18px "Plus Jakarta Sans",sans-serif;cursor:pointer;text-align:center;padding:16px;margin-bottom:12px}
+.drop span{font:500 14px "Plus Jakarta Sans",sans-serif;color:var(--mut)}
 .drop svg{width:30px;height:30px;fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .drop:focus-within{outline:3px solid var(--red);outline-offset:2px}
 #dq{width:100%;margin-bottom:12px}
@@ -187,9 +187,9 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .viewer{position:absolute;inset:0;z-index:20;background:#0b0c0e;color:#fff;display:flex;flex-direction:column}
 .viewer[hidden]{display:none}
 .vbar{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px}
-.vbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px "Red Hat Display",sans-serif}
+.vbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px "Plus Jakarta Sans",sans-serif}
 .vbar span{color:#b9bec5;font-size:14px}
-.vbtn{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font:600 15px "Red Hat Text",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.vbtn{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font:600 15px "Plus Jakarta Sans",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .vbtn.off{opacity:.4;pointer-events:none}
 .vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto;background:#000}
 .vbody img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
@@ -205,6 +205,109 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .vedit .row{display:flex;gap:8px}
 .vedit .row .vbtn{flex:1}
 .vdel{color:#ff8a8e}
+/* ===================== Modernes Design ===================== */
+:root{
+ --bg:light-dark(#f3f4f7,#0c0e11);--app:var(--bg);--card:light-dark(#ffffff,#171a1f);
+ --soft:light-dark(#eceef2,#20242a);--line:light-dark(#e5e7eb,#262b32);
+ --ink:light-dark(#111318,#f1f3f5);--mut:light-dark(#6b717b,#9aa1ab);
+ --sh:light-dark(rgba(17,24,39,.07),rgba(0,0,0,.45));
+ --glass:light-dark(rgba(255,255,255,.78),rgba(23,26,31,.78));
+ --hero1:#20242c;--hero2:#14161b;
+}
+body{background:var(--bg);letter-spacing:-.005em}
+.app{background:var(--bg);box-shadow:none}
+h1,h2,h3,h4{letter-spacing:-.02em}
+/* Kopfzeile: großer Titel auf hellem Grund */
+.topbar{background:var(--bg);color:var(--ink);border-bottom:0;padding:calc(18px + env(safe-area-inset-top,0px)) 20px 6px}
+.topbar h1{font-size:32px;font-weight:800}
+.topbar .tb{background:var(--card);color:var(--ink);box-shadow:0 1px 2px var(--sh),0 4px 14px var(--sh);border-radius:999px;padding:0 16px}
+#syncInd{background:var(--card);color:var(--mut);box-shadow:0 1px 2px var(--sh)}
+.view{padding:12px 16px 120px}
+/* Schwebende Tab-Leiste */
+nav.tabs{position:absolute;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:6px;border:1px solid var(--line);border-radius:26px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 10px 30px var(--sh);z-index:8}
+nav.tabs a{min-height:56px;border-radius:20px;font-size:12px;gap:2px}
+nav.tabs svg{width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--red);background:light-dark(rgba(227,36,43,.08),rgba(255,98,103,.12))}
+nav.tabs a.plus{color:var(--mut)}
+nav.tabs a.plus svg{width:48px;height:48px;padding:12px;border-radius:50%;margin-top:-22px;background:linear-gradient(145deg,#f0444a,#c8151c);box-shadow:0 8px 20px rgba(227,36,43,.45);stroke-width:2.6}
+nav.tabs a.plus[aria-current=page]{background:transparent;color:var(--red)}
+.badge{top:4px;box-shadow:0 0 0 2px var(--card)}
+/* Nächste Fahrt: Ticketkarte */
+.next{position:relative;border-radius:24px;padding:20px 20px 18px;margin-bottom:16px;color:#fff;
+ background:radial-gradient(120% 90% at 100% 0%,rgba(227,36,43,.55),transparent 55%),linear-gradient(160deg,var(--hero1),var(--hero2));
+ box-shadow:0 14px 34px rgba(17,24,39,.22);
+ -webkit-mask:radial-gradient(circle 13px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat;
+ mask:radial-gradient(circle 13px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat}
+.next .lab{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600}
+.next .rt{margin:16px 0 18px}
+.next h2{font-size:clamp(20px,5.6vw,26px)}
+.next .rt{gap:8px}
+.next .info{padding-top:14px;border-top:1.5px dashed rgba(255,255,255,.22);color:#c9ced6}
+.next .show{border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.next.none{-webkit-mask:none;mask:none;background:var(--card);color:var(--mut);box-shadow:0 1px 2px var(--sh)}
+.next.none .lab{background:var(--soft);color:var(--mut)}
+.arrow{width:36px}
+.arrow::before{background:linear-gradient(90deg,rgba(255,255,255,.2),#ff5a60)}
+.arrow::after{border-left-color:#ff5a60}
+/* Kacheln */
+.mini{gap:12px}
+.mini button,.mini div{background:var(--card);border-left:0;border-radius:20px;padding:14px 16px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh);position:relative;overflow:hidden}
+.mini button::after{content:"";position:absolute;right:14px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 18%,transparent)}
+.mini b{font-size:28px}
+/* Zu klären */
+.ask{border:0;border-radius:24px;background:color-mix(in srgb,var(--c-ask) 9%,var(--card));padding:16px}
+.aq{border:0;border-radius:18px;box-shadow:0 1px 2px var(--sh)}
+.ans button{border:0;border-radius:14px;background:var(--soft)}
+/* Filter & Suche */
+.seg{border-radius:999px;padding:4px;background:var(--soft)}
+.seg button{border-radius:999px}
+.seg button[aria-pressed=true]{box-shadow:0 1px 2px var(--sh),0 3px 10px var(--sh)}
+#q,#dq{border:0;border-radius:999px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a919b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 16px 50%/20px;padding-left:46px;box-shadow:0 1px 2px var(--sh)}
+/* Ticketliste */
+.gh{font-size:13px;font-weight:700;text-transform:none;color:var(--mut);margin:22px 4px 10px}
+.tk{border:0;border-radius:22px;padding:14px;gap:8px 14px;box-shadow:0 1px 2px var(--sh),0 8px 22px var(--sh)}
+.date{border-radius:16px;background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--c);padding:8px 0}
+.date b{color:var(--c)}
+.date span{color:color-mix(in srgb,var(--c) 70%,var(--mut))}
+.tk h3{font-size:17px}
+.pill{border:0;background:color-mix(in srgb,var(--c) 13%,transparent);min-height:32px}
+.pill.ref{border:0;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.pill.clip{background:var(--soft);color:var(--mut)}
+.pick{gap:8px}
+.pick button{border:0;border-radius:14px;background:var(--soft)}
+.pick button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:inset 0 0 0 1.5px var(--c)}
+.empty{background:var(--card);border-radius:22px;box-shadow:0 1px 2px var(--sh)}
+/* Formulare */
+input,select,textarea{border:1.5px solid transparent;background:var(--card);border-radius:14px;box-shadow:0 1px 2px var(--sh);transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
+.radios label{border:0;border-radius:16px;background:var(--card);box-shadow:0 1px 2px var(--sh)}
+.radios label:has(input:checked){background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.refbox{border-radius:20px;background:color-mix(in srgb,var(--c-no) 7%,var(--card))}
+.fitem{border:0;border-radius:16px;box-shadow:0 1px 2px var(--sh)}
+.th{border-radius:12px}
+.btn{border-radius:16px;border:0;background:var(--card);box-shadow:0 1px 2px var(--sh),0 4px 14px var(--sh)}
+.btn.addf{background:transparent;box-shadow:none;border:1.5px dashed var(--line)}
+.pri{background:linear-gradient(145deg,#f0444a,#c8151c);color:#fff;box-shadow:0 8px 20px rgba(227,36,43,.35)}
+/* Dokumente */
+.drop{border:1.5px dashed color-mix(in srgb,var(--red) 45%,var(--line));border-radius:24px;background:color-mix(in srgb,var(--red) 5%,var(--card))}
+.doc{border:0;border-radius:20px;padding:10px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh)}
+/* Statistik */
+.big{border-radius:24px;background:radial-gradient(120% 90% at 100% 0%,rgba(227,36,43,.5),transparent 55%),linear-gradient(160deg,var(--hero1),var(--hero2));box-shadow:0 14px 34px rgba(17,24,39,.22)}
+.big b{color:#fff}
+.money{border:0;border-radius:22px;background:var(--card);box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh)}
+.stbar{height:14px;gap:3px;background:transparent}
+.stbar span{border-radius:7px}
+.bars .track{background:var(--soft)}
+.bars .fill{background:linear-gradient(90deg,#f0444a,#c8151c)}
+/* Mehr */
+.box{background:var(--card);border-radius:22px;padding:16px;box-shadow:0 1px 2px var(--sh)}
+.box .btn{background:var(--soft);box-shadow:none}
+/* Hinweise */
+#toast{border-radius:999px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#16181d;padding:6px 6px 6px 18px}
+/* Anmeldung */
+.login{background:var(--bg)}
+.login .hero{border-bottom:0;border-radius:0 0 32px 32px;background:radial-gradient(120% 90% at 100% 0%,rgba(227,36,43,.6),transparent 55%),linear-gradient(160deg,var(--hero1),var(--hero2));padding-bottom:40px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
