@@ -4,6 +4,6 @@
 // zusammen mit den Regeln aus supabase.sql. Den "service_role"/"secret" Key NIE hier eintragen.
 // Bleiben die Werte leer, speichert die App nur auf dem jeweiligen Gerät.
 window.ZT_CONFIG = {
-  supabaseUrl: "",
-  supabaseKey: ""
+  supabaseUrl: "https://bjdufncuigyxwbfilpwb.supabase.co",
+  supabaseKey: "sb_publishable_VvhYnR-ds5QSLcyZvUW5ZA_4N2FJyRF"
 };
