@@ -19,6 +19,12 @@ const ST={
  unused:{k:'no',l:'Nicht benutzt',f:'Nicht benutzt'}
 };
 const REF={'':'Erstattung prüfen',req:'Erstattung beantragt',got:'Erstattet',none:'Keine Erstattung'};
+/* Verspätung: ab 60 Min. am Ziel 25 %, ab 120 Min. 50 % des Fahrpreises; unter 4 € wird nichts ausgezahlt. */
+const COMP={'':'Entschädigung beantragen',req:'Entschädigung beantragt',got:'Entschädigt',none:'Keine Entschädigung'};
+const compRate=m=>m>=120?.5:m>=60?.25:0;
+function compDue(t){const r=compRate(+t.delay||0),v=Math.round((+t.price||0)*r*100)/100;return v>=4?v:0}
+const rode=t=>{const s=stateOf(t);return s==='scanned'||s==='unscanned'};
+const delayed=t=>rode(t)&&(+t.delay||0)>0;
 function stateOf(t){if(ST[t.state])return t.state;return t.used?(t.scanned?'scanned':'unscanned'):'open'}
 function shown(t){const s=stateOf(t);if(s==='open'&&t.date<today())return{k:'ask',l:'Zu klären'};return ST[s]}
 function withState(t,s){return{...t,state:s,used:s==='scanned'||s==='unscanned',scanned:s==='scanned',updated:Date.now()}}
@@ -368,11 +374,15 @@ function item(t){
  const d=pd(t.date),s=shown(t),st=stateOf(t);
  const pick=openPick===t.id?`<div class="pick">${Object.entries(ST).map(([k,v])=>`<button type="button" class="s-${v.k}" data-a="set" data-s="${k}" aria-pressed="${st===k}"><i></i>${v.f}</button>`).join('')}</div>`:'';
  const ref=st==='unused'?`<span class="pill ref s-${t.refund==='got'?'ok':t.refund==='none'?'no':'warn'}">${esc(REF[t.refund||''])}${t.refund==='got'&&t.refAmt?' · '+esc(eur(t.refAmt)):''}</span>`:'';
+ let dl='';if(delayed(t)){const m=+t.delay,due=compDue(t);
+  if(compRate(m)){const k=t.comp==='got'?'ok':t.comp==='none'?'no':t.comp==='req'?'warn':'ask';
+   dl=`<span class="pill ref s-${k}">+${m} Min · ${esc(COMP[t.comp||''])}${t.comp==='got'&&t.compAmt?' · '+esc(eur(t.compAmt)):!t.comp&&due?' · ca. '+esc(eur(due)):''}</span>`}
+  else dl=`<span class="pill tag">+${m} Min</span>`}
  return `<article class="tk s-${s.k}" data-id="${esc(t.id)}">
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><button type="button" class="pill" data-a="pick" aria-expanded="${openPick===t.id}"><i></i>${s.l} ▾</button>${ref}${dl}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   ${pick}</article>`;
 }
 function renderTickets(){
@@ -410,7 +420,7 @@ function renderTickets(){
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
- const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':''].join(' ').toLowerCase().includes(q);
+ const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':''].join(' ').toLowerCase().includes(q);
  let arr=tickets.filter(match);
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
  else if(filter==='done')arr=arr.filter(t=>['ok','warn'].includes(shown(t).k)).sort((a,b)=>asc(b,a));
@@ -451,10 +461,21 @@ $('#q').addEventListener('input',renderTickets);
 
 /* ---------- Formular ---------- */
 $('#f-state').innerHTML=Object.entries(ST).map(([k,v])=>`<label class="s-${v.k}"><input type="radio" name="state" value="${k}"><i></i>${v.f}</label>`).join('');
-const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt'];
+const F=['from','to','date','time','train','price','tarif','bc','cls','seat','book','note','refund','refAmt','delay','comp','compAmt'];
 const curState=()=>(document.querySelector('input[name=state]:checked')||{}).value||'open';
-const syncRef=()=>{$('#refbox').hidden=curState()!=='unused'};
+const syncRef=()=>{const s=curState();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned'&&s!=='unscanned';syncDelay()};
+function syncDelay(){
+ const m=parseInt($('#f-delay').value,10)||0,p=num($('#f-price').value),r=compRate(m);
+ $('#compRow').hidden=!r;
+ let h='';
+ if(!m)h='Wie viele Minuten kamst du zu spät am Ziel an?';
+ else if(!r)h=`Unter 60 Minuten gibt es keine Entschädigung. Ab 60 Minuten: 25 %, ab 120 Minuten: 50 % des Fahrpreises.`;
+ else{const v=Math.round((+p||0)*r*100)/100;
+  h=`Dir stehen <b>${r*100} %</b> des Fahrpreises zu`+(p!==''&&!Number.isNaN(p)?(v>=4?`, also etwa <b>${esc(eur(v))}</b>.`:` – das wären ${esc(eur(v))}, aber unter 4 € zahlt die Bahn nichts aus.`):'. Trag oben den Preis ein, dann rechne ich es aus.')+(r<.5?' Ab 120 Minuten wären es 50 %.':'')+' Beantragen kannst du das im DB Navigator oder auf bahn.de unter „Fahrgastrechte“.'}
+ $('#delayHint').innerHTML=h;
+}
 $('#f-state').addEventListener('change',syncRef);
+['#f-delay','#f-price'].forEach(s=>$(s).addEventListener('input',syncDelay));
 let formFiles=[],addedNow=[],removedNow=[];
 function dropUnsaved(){removeFiles(addedNow);addedNow=[];removedNow=[]}
 function renderFormFiles(){
@@ -473,7 +494,7 @@ $('#fIn').addEventListener('change',async e=>{
 });
 function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
- F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
+ F.forEach(k=>{let v=t?(t[k]??''):'';if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
  $('#f-zb').checked=!!(t&&t.zb);
  if(!t){$('#f-date').value=today();$('#f-cls').value='2'}
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
@@ -484,8 +505,9 @@ $('#frm').addEventListener('submit',async e=>{
  e.preventDefault();if(!store)return;
  const v={};F.forEach(k=>v[k]=$('#f-'+k).value.trim());
  if(!v.from||!v.to||!v.date){$('#ferr').textContent='Bitte mindestens Von, Nach und Datum ausfüllen.';return}
- v.price=num(v.price);v.refAmt=num(v.refAmt);
- if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
+ v.price=num(v.price);v.refAmt=num(v.refAmt);v.compAmt=num(v.compAmt);
+ v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
+ if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
  const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;go('tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
@@ -510,6 +532,10 @@ function renderStats(){
  const got=no.filter(t=>t.refund==='got').reduce((s,t)=>s+(+t.refAmt||0),0);
  const req=no.filter(t=>t.refund==='req'),open=no.filter(t=>!t.refund);
  const lost=no.filter(t=>t.refund==='none').reduce((s,t)=>s+(+t.price||0),0)+no.filter(t=>t.refund==='got').reduce((s,t)=>s+Math.max(0,(+t.price||0)-(+t.refAmt||0)),0);
+ // Verspätungen
+ const late=tickets.filter(delayed),late60=late.filter(t=>compRate(+t.delay));
+ const cGot=late60.filter(t=>t.comp==='got').reduce((s,t)=>s+(+t.compAmt||0),0);
+ const cReq=late60.filter(t=>t.comp==='req'),cOpen=late60.filter(t=>!t.comp&&compDue(t));
  // Monate
  const now=new Date(),months=[];
  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
@@ -531,6 +557,13 @@ function renderStats(){
     <div><span>Noch nicht geprüft (${open.length})</span><b>${esc(eur(open.reduce((s,t)=>s+(+t.price||0),0)))}</b></div>
     <div><span>Verloren</span><b style="color:var(--c-no)">${esc(eur(lost))}</b></div>
    </div></div>`:`<p style="color:var(--mut);margin:0">Keine ungenutzten Tickets.</p>`}
+  <h3 class="sec">Verspätungen</h3>
+  ${late.length?`<div class="money"><span style="color:var(--mut);font-size:14px">${late.length} verspätete Fahrt${late.length>1?'en':''} · zusammen ${late.reduce((s,t)=>s+(+t.delay||0),0)} Minuten</span><div class="tot" style="color:var(--c-ok)">${esc(eur(cGot))}</div>
+   <div class="rows">
+    <div><span>Entschädigung erhalten</span><b style="color:var(--c-ok)">${esc(eur(cGot))}</b></div>
+    <div><span>Beantragt (${cReq.length})</span><b>${esc(eur(cReq.reduce((s,t)=>s+compDue(t),0)))}</b></div>
+    <div><span>Noch nicht beantragt (${cOpen.length})</span><b style="color:var(--c-ask)">${esc(eur(cOpen.reduce((s,t)=>s+compDue(t),0)))}</b></div>
+   </div></div>`:`<p style="color:var(--mut);margin:0">Keine Verspätungen eingetragen.</p>`}
   <h3 class="sec">Ausgaben pro Monat</h3>
   <div class="bars">${months.map(m=>`<div class="row"><span class="lab">${esc(m.l)}</span><div class="track"><div class="fill" style="width:${m.v/mMax*100}%"></div></div><span class="v">${esc(eur(m.v))}</span></div>`).join('')}</div>
   <h3 class="sec">Häufigste Strecken</h3>
@@ -635,7 +668,11 @@ function applyTheme(t){
 document.querySelectorAll('#themeSeg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th==='auto'?'':b.dataset.th)));
 applyTheme(document.documentElement.dataset.theme||'');
 
-function renderAll(){renderTickets();renderStats();renderDocs();renderTrash()}
+function renderStations(){
+ const n={};allT.forEach(t=>[t.from,t.to].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
+ $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
+}
+function renderAll(){renderTickets();renderStats();renderDocs();renderTrash();renderStations()}
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */
