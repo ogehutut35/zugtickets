@@ -108,6 +108,7 @@ function showSync(){
 /* ---------- Anmeldung ---------- */
 function setUser(u){
  const prev=user&&user.id;user=u;
+ $('#mfa').hidden=true;
  if(!u){$('#login').hidden=false;showSync();return}
  $('#login').hidden=true;
  if(ls.get(K.owner,null)!==u.id){tickets=[];docs=[];queue=[];uploads=[];fdel=[];idb.clear();ls.set(K.owner,u.id);persist()}
@@ -120,11 +121,90 @@ async function initAuth(){
  let session=null;
  try{session=(await sb.auth.getSession()).data.session}catch(e){}
  const owner=ls.get(K.owner,null);
- if(session)setUser(session.user);
+ if(session)await handleSession(session);
  else if(owner&&!navigator.onLine)setUser({id:owner,offline:true}); // offline: mit gespeicherten Daten weiterarbeiten
  else setUser(null);
- sb.auth.onAuthStateChange((ev,s)=>{if(s)setUser(s.user);else if(ev==='SIGNED_OUT')setUser(null)});
+ // Supabase-Aufrufe nicht direkt im Callback ausführen (kann sonst hängen)
+ sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')setUser(null);else if(s&&ev!=='INITIAL_SESSION')setTimeout(()=>handleSession(s),0)});
 }
+
+/* ---------- Zwei-Faktor-Anmeldung (Codes aus einer Authenticator-App) ---------- */
+async function needsCode(){
+ try{const{data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();return!!data&&data.nextLevel==='aal2'&&data.currentLevel!=='aal2'}catch(e){return false}
+}
+async function handleSession(s){
+ if(!s){setUser(null);return}
+ if(await needsCode()){ // Passwort stimmt, aber der Code fehlt noch
+  user=null;$('#login').hidden=true;$('#mfa').hidden=false;
+  $('#mfaMsg').textContent=navigator.onLine?'':'Für die Bestätigung brauchst du Internet.';
+  setTimeout(()=>$('#m-code').focus(),50);return;
+ }
+ setUser(s.user);renderMfaBox();
+}
+const cleanCode=v=>v.replace(/\D/g,'').slice(0,6);
+$('#mfaFrm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const m=$('#mfaMsg'),code=cleanCode($('#m-code').value);
+ if(code.length!==6){m.textContent='Bitte den 6-stelligen Code aus deiner Authenticator-App eingeben.';return}
+ m.textContent='Wird geprüft…';
+ try{
+  const{data,error}=await sb.auth.mfa.listFactors();if(error)throw error;
+  const f=(data.totp||[]).find(x=>x.status==='verified');if(!f)throw new Error('Kein Authenticator eingerichtet.');
+  const r=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code});
+  if(r.error){m.textContent=/invalid|expired/i.test(r.error.message)?'Der Code stimmt nicht oder ist abgelaufen. Nimm den aktuellen Code.':'Fehler: '+r.error.message;$('#m-code').select();return}
+  m.textContent='';$('#m-code').value='';
+  await handleSession((await sb.auth.getSession()).data.session);
+ }catch(err){m.textContent='Fehler: '+(err.message||err)}
+});
+$('#mfaOut').addEventListener('click',async()=>{try{await sb.auth.signOut({scope:'local'})}catch(e){}setUser(null)});
+
+let mfaPending=null,mfaOffArmed=0;
+async function renderMfaBox(){
+ const box=$('#mfaBox');box.hidden=!sb||!user||!!user.offline;if(box.hidden)return;
+ $('#mfaSetup').hidden=true;
+ const st=$('#mfaState'),on=$('#mfaOn'),off=$('#mfaOff');
+ try{
+  const{data,error}=await sb.auth.mfa.listFactors();if(error)throw error;
+  const v=(data.totp||[]).find(x=>x.status==='verified');
+  st.textContent=v?'Eingeschaltet. Bei jeder neuen Anmeldung fragt die App nach einem Code aus deiner Authenticator-App.':'Ausgeschaltet. Zum Anmelden reicht E-Mail und Passwort.';
+  on.hidden=!!v;off.hidden=!v;off.dataset.id=v?v.id:'';off.textContent='Zwei-Faktor-Anmeldung ausschalten';mfaOffArmed=0;
+ }catch(e){st.textContent=navigator.onLine?'Status konnte nicht geladen werden: '+(e.message||e):'Nur mit Internet verfügbar.';on.hidden=off.hidden=true}
+}
+$('#mfaOn').addEventListener('click',async()=>{
+ const st=$('#mfaState');st.textContent='Wird vorbereitet…';
+ try{
+  const l=await sb.auth.mfa.listFactors();
+  for(const f of((l.data&&l.data.all)||[]).filter(f=>f.factor_type==='totp'&&f.status!=='verified'))await sb.auth.mfa.unenroll({factorId:f.id});
+  const{data,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Zugtickets '+new Date().toLocaleDateString('de-DE')});
+  if(error)throw error;
+  mfaPending=data.id;
+  $('#mfaQr').src=data.totp.qr_code;$('#mfaSecret').textContent=data.totp.secret;
+  $('#mfaOn').hidden=true;$('#mfaSetup').hidden=false;$('#s-code').value='';$('#mfaSetMsg').textContent='';
+  st.textContent='Einrichtung läuft.';
+ }catch(e){st.textContent='Fehler: '+(e.message||e)}
+});
+$('#mfaCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#mfaSecret').textContent);toast('Schlüssel kopiert.')}catch(e){toast('Kopieren nicht möglich, bitte abtippen.')}});
+$('#mfaConfirm').addEventListener('click',async()=>{
+ const m=$('#mfaSetMsg'),code=cleanCode($('#s-code').value);
+ if(code.length!==6){m.textContent='Bitte den 6-stelligen Code aus der App eingeben.';return}
+ m.textContent='Wird geprüft…';
+ const r=await sb.auth.mfa.challengeAndVerify({factorId:mfaPending,code});
+ if(r.error){m.textContent=/invalid|expired/i.test(r.error.message)?'Der Code stimmt nicht. Nimm den aktuellen Code aus der App.':'Fehler: '+r.error.message;return}
+ mfaPending=null;toast('Zwei-Faktor-Anmeldung ist eingeschaltet.');renderMfaBox();
+});
+$('#mfaCancel').addEventListener('click',async()=>{
+ if(mfaPending){try{await sb.auth.mfa.unenroll({factorId:mfaPending})}catch(e){}mfaPending=null}
+ renderMfaBox();
+});
+$('#mfaOff').addEventListener('click',async()=>{
+ const b=$('#mfaOff');
+ if(Date.now()-mfaOffArmed>4000){mfaOffArmed=Date.now();b.textContent='Wirklich ausschalten? Nochmal tippen';return}
+ mfaOffArmed=0;
+ const r=await sb.auth.mfa.unenroll({factorId:b.dataset.id});
+ if(r.error){$('#mfaState').textContent='Fehler: '+r.error.message;return}
+ try{await sb.auth.refreshSession()}catch(e){}
+ toast('Zwei-Faktor-Anmeldung ist ausgeschaltet.');renderMfaBox();
+});
 $('#loginFrm').addEventListener('submit',async e=>{
  e.preventDefault();
  const mode=e.submitter&&e.submitter.dataset.mode||'in',m=$('#loginMsg');
@@ -146,7 +226,7 @@ $('#logout').addEventListener('click',async()=>{
  setUser(null);renderAll();
 });
 window.addEventListener('online',async()=>{
- if(sb&&user&&user.offline){try{const s=(await sb.auth.getSession()).data.session;setUser(s?s.user:null)}catch(e){}}
+ if(sb&&user&&user.offline){try{await handleSession((await sb.auth.getSession()).data.session)}catch(e){}}
  sync();
 });
 window.addEventListener('offline',showSync);
@@ -249,6 +329,7 @@ function route(){
  $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':VIEWS[v];
  $('#tbBtn').hidden=v!=='neu';
  $('#main').scrollTop=0;
+ if(v==='einstellungen'&&sb&&user)renderMfaBox();
 }
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);

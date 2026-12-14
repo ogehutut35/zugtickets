@@ -317,6 +317,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .sw input:checked{background:var(--ok);box-shadow:none}
 .sw input:checked::after{transform:translateX(20px)}
 .pill.tag{--c:var(--mut);cursor:default}
+/* Zwei-Faktor */
+.code{font:700 26px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.3em;text-align:center}
+.box .btn.pri{background:linear-gradient(145deg,#f0444a,#c8151c);color:#fff;box-shadow:0 8px 20px rgba(227,36,43,.3)}
+.qr{display:flex;justify-content:center;margin:6px 0 10px}
+.qr img{width:200px;height:200px;background:#fff;border-radius:16px;padding:10px}
+.secret{display:grid;gap:8px}
+.secret code{display:block;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15px;word-break:break-all;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -335,6 +342,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
    <p class="msg" id="loginMsg" role="status"></p>
    <button class="btn pri" type="submit" data-mode="in">Anmelden</button>
    <button class="btn" type="submit" data-mode="up">Neues Konto erstellen</button>
+  </form>
+ </section>
+
+ <section class="login" id="mfa" hidden>
+  <div class="hero"><h1>Bestätigungs­code</h1><p>Öffne deine Authenticator-App und gib den 6-stelligen Code für „Zugtickets“ ein.</p></div>
+  <form id="mfaFrm" novalidate>
+   <label>Code<input id="m-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••" class="code"></label>
+   <p class="msg" id="mfaMsg" role="status"></p>
+   <button class="btn pri" type="submit">Bestätigen</button>
+   <button class="btn" type="button" id="mfaOut">Abmelden</button>
   </form>
  </section>
 
@@ -411,6 +428,22 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   <section class="view" id="v-einstellungen">
    <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
     <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
+   </div>
+   <div class="box" id="mfaBox" hidden>
+    <h3>Zwei-Faktor-Anmeldung</h3>
+    <p id="mfaState">Wird geladen…</p>
+    <button class="btn" type="button" id="mfaOn" hidden>Einrichten</button>
+    <div id="mfaSetup" hidden>
+     <p><b>1.</b> Installiere eine Authenticator-App, z. B. Google Authenticator, Microsoft Authenticator oder 2FAS.</p>
+     <p><b>2.</b> Scanne in der App diesen QR-Code. Auf dem Handy selbst geht das nicht? Dann füge den Schlüssel darunter von Hand hinzu.</p>
+     <div class="qr"><img id="mfaQr" alt="QR-Code für die Authenticator-App"></div>
+     <p class="secret"><code id="mfaSecret"></code><button class="btn" type="button" id="mfaCopy">Schlüssel kopieren</button></p>
+     <p><b>3.</b> Gib den 6-stelligen Code ein, den die App jetzt anzeigt.</p>
+     <input id="s-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••" class="code" aria-label="Code aus der App">
+     <p class="err" id="mfaSetMsg"></p>
+     <div class="stack"><button class="btn pri" type="button" id="mfaConfirm">Einschalten</button><button class="btn" type="button" id="mfaCancel">Abbrechen</button></div>
+    </div>
+    <button class="btn danger" type="button" id="mfaOff" hidden>Zwei-Faktor-Anmeldung ausschalten</button>
    </div>
    <div class="box">
     <h3>Daten sichern</h3>
