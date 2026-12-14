@@ -1,7 +1,7 @@
 # Meine Zugtickets
 
 Eine installierbare Web-App (PWA) für Fernzug-Fahrkarten: Strecke, Datum, Zug, Preis, Tarif und Status
-(anstehend, gefahren und kontrolliert, gefahren ohne Kontrolle, nicht benutzt) samt Erstattung.
+(anstehend, gefahren, nicht benutzt) samt Erstattung.
 Fotos und Dateien lassen sich an Tickets anhängen oder im Bereich „Dokumente“ ablegen.
 Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop ab.
 

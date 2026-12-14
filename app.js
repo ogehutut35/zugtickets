@@ -16,12 +16,11 @@ const num=s=>{s=String(s??'').trim();if(!s)return'';const n=Math.round(parseFloa
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 
 /* ---------- Status ----------
- gespeichert wird state: open | scanned | unscanned | unused
+ gespeichert wird state: open | scanned (= gefahren) | unused; ältere Tickets mit 'unscanned' gelten als gefahren
  angezeigt wird: up (anstehend), ask (zu klären), ok, warn, no */
 const ST={
  open:{k:'up',l:'Anstehend',f:'Anstehend / noch offen'},
- scanned:{k:'ok',l:'Kontrolliert',f:'Gefahren und kontrolliert'},
- unscanned:{k:'warn',l:'Nicht kontrolliert',f:'Gefahren, nicht kontrolliert'},
+ scanned:{k:'ok',l:'Gefahren',f:'Gefahren'},
  unused:{k:'no',l:'Nicht benutzt',f:'Nicht benutzt'}
 };
 const REF={'':'Erstattung prüfen',req:'Erstattung beantragt',got:'Erstattet',none:'Keine Erstattung',keep:'Für andere Fahrt nutzbar',reused:'Für andere Fahrt genutzt'};
@@ -39,11 +38,11 @@ function refPill(t){
 const COMP={'':'Entschädigung beantragen',req:'Entschädigung beantragt',got:'Entschädigt',none:'Keine Entschädigung'};
 const compRate=m=>m>=120?.5:m>=60?.25:0;
 function compDue(t){const r=compRate(+t.delay||0),v=Math.round((+t.price||0)*r*100)/100;return v>=4?v:0}
-const rode=t=>{const s=stateOf(t);return s==='scanned'||s==='unscanned'};
+const rode=t=>stateOf(t)==='scanned';
 const delayed=t=>rode(t)&&(+t.delay||0)>0;
-function stateOf(t){if(ST[t.state])return t.state;return t.used?(t.scanned?'scanned':'unscanned'):'open'}
+function stateOf(t){if(t.state==='unscanned')return'scanned';if(ST[t.state])return t.state;return t.used?'scanned':'open'}
 function shown(t){const s=stateOf(t);if(s==='open'&&t.date<today())return{k:'ask',l:'Zu klären'};return ST[s]}
-function withState(t,s){return{...t,state:s,used:s==='scanned'||s==='unscanned',scanned:s==='scanned',updated:Date.now()}}
+function withState(t,s){return{...t,state:s,used:s==='scanned',updated:Date.now()}}
 
 let detailId=null,tickets=[],filter='up',editing=null,lastDel=null,store=null,loaded=false,openPick=null;
 
@@ -439,7 +438,7 @@ function item(t){
 function renderTickets(){
  const td=today();
  const by=k=>tickets.filter(t=>shown(t).k===k);
- const up=by('up'),ask=by('ask').sort(asc),warn=by('warn'),no=by('no');
+ const up=by('up'),ask=by('ask').sort(asc),no=by('no');
  const noVal=no.reduce((s,t)=>s+(+t.price||0),0);
 
  // Badge
@@ -474,7 +473,7 @@ function renderTickets(){
  const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':'',t.whoName,paxList(t).join(' '),viaList(t).map(v=>v.st+' '+(v.train||'')).join(' ')].join(' ').toLowerCase().includes(q);
  let arr=tickets.filter(match);
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
- else if(filter==='done')arr=arr.filter(t=>['ok','warn'].includes(shown(t).k)).sort((a,b)=>asc(b,a));
+ else if(filter==='done')arr=arr.filter(t=>shown(t).k==='ok').sort((a,b)=>asc(b,a));
  else if(filter==='no')arr=arr.filter(t=>shown(t).k==='no').sort((a,b)=>asc(b,a));
  else arr=arr.sort((a,b)=>asc(b,a));
  const msg={up:'Keine anstehenden Fahrten.',done:'Noch keine gefahrenen Tickets.',no:'Keine ungenutzten Tickets – sehr gut.',all:'Kein Ticket passt.'};
@@ -560,7 +559,7 @@ function syncKeep(){const r=$('#f-refund').value,k=r==='keep'||r==='reused';
  if(k&&!$('#f-keepUntil').value)$('#f-keepUntil').value=addYear($('#f-date').value);
  $('#refInfo').textContent=k?'Trag ein, bis wann du das Ticket für eine andere Fahrt nutzen kannst. Ob und wie lange das geht, hängt vom Tarif ab – im Zweifel in den Ticket-Bedingungen nachsehen.':'Ob und wie viel erstattet wird, hängt vom Tarif und vom Zeitpunkt der Stornierung ab.'}
 $('#f-refund').addEventListener('change',syncKeep);
-const syncRef=()=>{const s=curState();syncKeep();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned'&&s!=='unscanned';syncDelay()};
+const syncRef=()=>{const s=curState();syncKeep();$('#refbox').hidden=s!=='unused';$('#delaybox').hidden=s!=='scanned';syncDelay()};
 function syncDelay(){
  const m=parseInt($('#f-delay').value,10)||0,p=num($('#f-price').value),r=compRate(m);
  $('#compRow').hidden=!r;
@@ -661,8 +660,8 @@ function renderStats(){
  const sum=tickets.reduce((s,t)=>s+(+t.price||0),0);
  const yr=String(new Date().getFullYear()),yrSum=tickets.filter(t=>(t.date||'').startsWith(yr)).reduce((s,t)=>s+(+t.price||0),0);
  // Status-Verteilung
- const groups=[['up','Anstehend'],['ask','Zu klären'],['ok','Gefahren, kontrolliert'],['warn','Gefahren, nicht kontrolliert'],['no','Nicht benutzt']].map(([k,l])=>({k,l,n:tickets.filter(t=>shown(t).k===k).length}));
- const g=k=>groups.find(x=>x.k===k).n,driven=g('ok')+g('warn');
+ const groups=[['up','Anstehend'],['ask','Zu klären'],['ok','Gefahren'],['no','Nicht benutzt']].map(([k,l])=>({k,l,n:tickets.filter(t=>shown(t).k===k).length}));
+ 
  // Ungenutzt / Erstattung
  const no=tickets.filter(t=>stateOf(t)==='unused');
  const noVal=no.reduce((s,t)=>s+(+t.price||0),0);
@@ -687,7 +686,6 @@ function renderStats(){
   <h3 class="sec">Status deiner Tickets</h3>
   <div class="stbar">${groups.filter(x=>x.n).map(x=>`<span class="s-${x.k}" style="width:${x.n/tickets.length*100}%"></span>`).join('')}</div>
   <div class="legend">${groups.map(x=>`<div class="s-${x.k}"><i></i>${x.l}<b>${x.n}</b></div>`).join('')}</div>
-  ${driven?`<p style="margin:12px 0 0;font-size:15px">Bei <b>${Math.round(g('ok')/driven*100)} %</b> deiner Fahrten wurdest du kontrolliert (${g('ok')} von ${driven}).</p>`:''}
   <h3 class="sec">Ungenutzte Tickets</h3>
   ${no.length?`<div class="money"><span style="color:var(--mut);font-size:14px">Wert ungenutzter Tickets</span><div class="tot" style="color:var(--c-no)">${esc(eur(noVal))}</div>
    <div class="rows">
