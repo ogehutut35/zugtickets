@@ -194,6 +194,11 @@ legend{font-size:14px;font-weight:600;color:var(--mut);padding:0;margin-bottom:6
 .vbtn.off{opacity:.4;pointer-events:none}
 .vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto;background:#000}
 .vbody img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.vbody.pdf{flex-direction:column;justify-content:flex-start;gap:10px}
+.vbody.pdf.zoom{align-items:flex-start}
+.vbody.pdf.zoom canvas{cursor:zoom-out}
+.vpdfhint{color:#8a9099;font-size:12px;text-align:center;flex:none}
+.vbody.pdf canvas{max-width:none;height:auto;cursor:zoom-in;flex:none;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .vmsg{color:#d5d9de;text-align:center;max-width:320px;padding:20px}
 .vfile{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:20px}
 .vfile .th,.vfile img{width:96px;height:96px}
@@ -775,6 +780,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

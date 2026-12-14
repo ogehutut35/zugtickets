@@ -1,8 +1,9 @@
 // Service Worker: macht die App offline nutzbar.
 // Eigene Dateien: erst aus dem Netz (damit Updates sofort ankommen), ohne Internet aus dem Speicher.
 // Schriften: aus dem Speicher. Anfragen an Supabase werden nicht zwischengespeichert.
-const CACHE = 'zugtickets-v35';
+const CACHE = 'zugtickets-v36';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'vendor/supabase-2.120.0.js',
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

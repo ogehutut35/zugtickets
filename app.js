@@ -316,7 +316,46 @@ async function pickFiles(input,onEach){
 }
 
 /* Betrachter für Fotos und Dateien */
-let vList=[],vIdx=0,vUrl=null,vDoc=null,vDelArmed=0,vTicket=null,wake=null;
+let vList=[],vIdx=0,vUrl=null,vDoc=null,vDelArmed=0,vTicket=null,wake=null,vPdf=null;
+// PDF-Anzeige mit pdf.js (liegt in vendor/pdfjs, funktioniert auch offline)
+let pdfLib=null;
+const isPdf=(b,f)=>/pdf/i.test(b.type||f.type||'')||/\.pdf$/i.test(f.name||'');
+async function loadPdf(){
+ if(!pdfLib){const lib=await import('./vendor/pdfjs/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=new URL('vendor/pdfjs/pdf.worker.min.mjs',location.href).href;pdfLib=lib}
+ return pdfLib}
+function dropPdf(){if(vPdf){try{vPdf.destroy()}catch(e){}vPdf=null}}
+const PDFZOOM=2.5;
+// Antippen einer Seite: vergrößern bzw. wieder ganz anzeigen, die angetippte Stelle bleibt im Blick
+$('#vBody').addEventListener('click',e=>{
+ const c=e.target.closest('.vbody.pdf canvas');if(!c)return;
+ const body=$('#vBody'),r=c.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
+ const zoom=!body.classList.contains('zoom');body.classList.toggle('zoom',zoom);
+ body.querySelectorAll('canvas').forEach(x=>{x.style.width=(+x.dataset.w*(zoom?PDFZOOM:1))+'px'});
+ const br=body.getBoundingClientRect(),r2=c.getBoundingClientRect();
+ body.scrollLeft+=r2.left+fx*r2.width-br.left-br.width/2;body.scrollTop+=r2.top+fy*r2.height-br.top-br.height/2;
+});
+async function renderPdf(b,body,f){
+ const lib=await loadPdf();
+ const doc=await lib.getDocument({data:new Uint8Array(await b.arrayBuffer()),isEvalSupported:false,
+  standardFontDataUrl:new URL('vendor/pdfjs/standard_fonts/',location.href).href}).promise;
+ if(vList[vIdx]!==f){doc.destroy();return}
+ dropPdf();vPdf=doc;
+ body.innerHTML='';body.classList.add('pdf');body.scrollTop=body.scrollLeft=0;body.insertAdjacentHTML('beforeend','<p class="vpdfhint">Seite antippen zum Vergrößern</p>');
+ const cssW=Math.min(900,Math.max(240,body.clientWidth-16));
+ const dpr=Math.min(3,Math.max(2,window.devicePixelRatio||1));
+ for(let i=1;i<=doc.numPages;i++){
+  const page=await doc.getPage(i);if(vPdf!==doc)return;
+  const base=page.getViewport({scale:1});
+  // scharf genug, um beim Zoomen (2,5-fach) den Code gut scannen zu können
+  let scale=cssW*PDFZOOM/base.width*dpr;if(base.width*scale>2400)scale=2400/base.width;
+  const vp=page.getViewport({scale});
+  const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);
+  c.dataset.w=cssW;c.style.width=cssW+'px';c.setAttribute('aria-label','Seite '+i+' von '+doc.numPages);
+  body.append(c);
+  await page.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  if(vPdf!==doc)return;
+ }
+}
 /* Ticket-Modus für die Kontrolle: Bildschirm bleibt an, Vollbild, Fahrtdaten groß darüber */
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;showAwake()})}}catch(e){}showAwake()}
 function letSleep(){if(wake){wake.release().catch(()=>{});wake=null}}
@@ -337,7 +376,7 @@ function openViewer(list,idx,doc,ticket){
  showV();
 }
 function closeViewer(){
- $('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}
+ $('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}dropPdf();
  if(vTicket){letSleep();try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
  vList=[];vDoc=null;vTicket=null;
 }
@@ -350,15 +389,21 @@ async function showV(){
  $('#vEdit').hidden=!vDoc;
  if(vDoc){$('#v-title').value=vDoc.title||'';$('#v-note').value=vDoc.note||'';$('#vDel').textContent='Dokument löschen';vDelArmed=0}
  ['#vOpen','#vDl'].forEach(s=>$(s).classList.add('off'));
- const body=$('#vBody');body.innerHTML='<p class="vmsg">Lädt…</p>';
+ dropPdf();const body=$('#vBody');body.classList.remove('pdf','zoom');body.innerHTML='<p class="vmsg">Lädt…</p>';
  try{
   const b=await getBlob(f);if(vList[vIdx]!==f)return;
   vUrl=URL.createObjectURL(b);
-  if(/^image\//.test(b.type||f.type)){body.innerHTML='';const img=new Image();img.src=vUrl;img.alt=f.name;body.append(img)}
-  else body.innerHTML=`<div class="vfile">${thumbHtml(f)}<b>${esc(f.name)}</b><span>${esc(fmtSize(f.size))}</span></div>`;
+  const card=`<div class="vfile">${thumbHtml(f)}<b>${esc(f.name)}</b><span>${esc(fmtSize(f.size))}</span></div>`;
+  let shown=false;
+  if(/^image\//.test(b.type||f.type)){body.innerHTML='';const img=new Image();img.src=vUrl;img.alt=f.name;body.append(img);shown=true}
+  else if(isPdf(b,f)){
+   try{await renderPdf(b,body,f);if(vList[vIdx]!==f)return;shown=true}
+   catch(e){console.warn('PDF',e);body.classList.remove('pdf','zoom');body.innerHTML=card+'<p class="vmsg">Das PDF kann hier nicht angezeigt werden – tippe auf „Öffnen“.</p>'}
+  }
+  else body.innerHTML=card;
   $('#vOpen').href=vUrl;$('#vDl').href=vUrl;$('#vDl').download=f.name;
   ['#vOpen','#vDl'].forEach(s=>$(s).classList.remove('off'));
-  const isImg=/^image\//.test(b.type||f.type);['#vOpen','#vDl'].forEach(s=>{$(s).hidden=!!vTicket&&isImg});
+  ['#vOpen','#vDl'].forEach(s=>{$(s).hidden=!!vTicket&&shown});
  }catch(e){body.innerHTML=`<p class="vmsg">${esc(e.message||e)}</p>`}
 }
 $('#vClose').addEventListener('click',closeViewer);
