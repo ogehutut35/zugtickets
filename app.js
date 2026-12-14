@@ -827,6 +827,29 @@ function renderStations(){renderPeople();
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
 function renderAll(){renderTickets();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
+/* ---------- Dauerhafter Speicher ----------
+ Bittet den Browser, die Offline-Kopie (Tickets, Dateien) nicht von selbst zu löschen, wenn der Gerätespeicher knapp wird. */
+const canPersist=!!(navigator.storage&&navigator.storage.persist&&navigator.storage.persisted);
+async function showPersist(){
+ if(!canPersist)return;$('#persistBox').hidden=false;
+ let on=false,used='';try{on=await navigator.storage.persisted()}catch(e){}
+ try{const est=await navigator.storage.estimate();if(est&&est.usage!=null)used=' · belegt: '+fmtSize(est.usage)}catch(e){}
+ $('#persistState').innerHTML=(on?'<span class="ok">dauerhaft gespeichert ✓</span>':'<span class="no">nicht dauerhaft</span> – der Browser darf sie bei vollem Speicher löschen')+esc(used);
+ $('#persistBtn').hidden=on;
+}
+async function askPersist(manual){
+ if(!canPersist)return;
+ try{if(await navigator.storage.persisted()){showPersist();return}
+  const ok=await navigator.storage.persist();
+  if(manual)toast(ok?'Die Offline-Kopie wird jetzt dauerhaft gespeichert.':'Der Browser hat abgelehnt. In Firefox: Schloss-Symbol neben der Adresse → Berechtigungen → „Daten im dauerhaften Speicher ablegen“ erlauben.');
+ }catch(e){if(manual)toast('Dauerhafter Speicher wird von diesem Browser nicht unterstützt.')}
+ showPersist();
+}
+$('#persistBtn').addEventListener('click',()=>askPersist(true));
+// beim ersten Tippen in der App einmal nachfragen (Firefox zeigt dann eine Rückfrage)
+document.addEventListener('pointerdown',()=>{if(!ls.get('zt.persistAsked',false)){ls.set('zt.persistAsked',true);askPersist(false)}},{once:true,capture:true});
+showPersist();
+
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */

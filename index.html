@@ -476,6 +476,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .bars .row.fut .lab{font-style:italic}
 .bars .row.cur .lab{color:var(--ink);font-weight:700}
 .bars .mdiv{font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 8px;padding-top:10px;border-top:1.5px dashed var(--line)}
+/* Dauerhafter Speicher */
+.persist{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.persist p{margin:0 0 8px;font-size:15px}
+.persist .ok{color:var(--c-ok);font-weight:700}.persist .no{color:var(--c-warn);font-weight:700}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -669,6 +673,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   <!-- Einstellungen -->
   <section class="view" id="v-einstellungen">
    <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
+    <div class="persist" id="persistBox" hidden>
+     <p><b>Offline-Kopie auf diesem Gerät:</b> <span id="persistState">wird geprüft…</span></p>
+     <button class="btn" type="button" id="persistBtn" hidden>Dauerhaft speichern</button>
+    </div>
     <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
    </div>
    <div class="box">
@@ -767,6 +775,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
