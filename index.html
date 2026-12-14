@@ -366,6 +366,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .paxrow{display:flex;gap:8px;align-items:stretch}.paxrow input{flex:1 1 auto;width:auto}.paxrow .btn{flex:0 0 auto;width:auto;min-height:0;padding:0 16px;white-space:nowrap}
 .app.adding .paxrow .btn{background:var(--soft);box-shadow:none}
 .pill.who{--c:var(--c-up)}
+/* Online-Anzeige */
+#syncInd{display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;font:600 13px "Plus Jakarta Sans",sans-serif;color:var(--ink);background:var(--card);border-radius:999px;padding:0 12px;min-height:34px;margin-left:auto;white-space:nowrap;box-shadow:0 1px 2px var(--sh),0 4px 12px var(--sh)}
+#syncInd i{width:8px;height:8px;border-radius:50%;background:var(--dc);box-shadow:0 0 0 4px color-mix(in srgb,var(--dc) 20%,transparent);flex:none}
+#syncInd.st-ok{--dc:var(--c-ok)}#syncInd.st-busy{--dc:var(--c-up)}#syncInd.st-off{--dc:var(--c-warn)}#syncInd.st-err{--dc:var(--c-no);color:var(--c-no)}
+#syncInd.st-busy i{animation:zpulse 1s ease-in-out infinite}
+@keyframes zpulse{50%{opacity:.35}}
+#syncInd[hidden]{display:none!important}
+.topbar #syncInd+.tb:not([hidden]){margin-left:0}
 /* Neues Ticket: Formular als hervorgehobene Karte */
 .app.adding{--bg:light-dark(#e8ebf1,#0a0b0e)}
 .app.adding #frm .fg{background:var(--card);border-radius:26px;padding:18px 16px 20px;position:relative;overflow:hidden;
@@ -438,7 +446,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 <div class="app">
  <header class="topbar">
   <h1 id="title">Tickets</h1>
-  <span id="syncInd" hidden></span>
+  <button type="button" id="syncInd" hidden></button>
   <button class="tb" id="tbBtn" type="button" hidden>Abbrechen</button>
  </header>
 

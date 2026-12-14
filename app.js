@@ -97,18 +97,26 @@ async function sync(){
  if(!syncErr)purgeOld();
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
 }
+$('#syncInd').addEventListener('click',()=>{
+ if(!navigator.onLine){toast('Kein Internet. Deine Änderungen werden hochgeladen, sobald du wieder online bist.');return}
+ if(syncErr)toast('Abgleich fehlgeschlagen: '+syncErr+' – ich versuche es erneut.');
+ syncErr='';sync();
+});
 function showSync(){
  const ind=$('#syncInd'),w=$('#where');
- let s='';
- if(!navigator.onLine)s='Offline';
- else if(syncErr)s='Sync-Fehler';
- else if(pending())s='Sync…';
- ind.textContent=s;ind.hidden=!s||!sb;
+ const n=pending();let k='ok',s='Online';
+ if(!navigator.onLine||(user&&user.offline)){k='off';s='Offline'+(n?' · '+n+' warten':'')}
+ else if(syncErr){k='err';s='Fehler'}
+ else if(syncing||n){k='busy';s='Speichert…'}
+ ind.className='st-'+k;ind.innerHTML='<i></i>'+s;
+ ind.title={ok:'Alles gespeichert und abgeglichen'+(lastSync?' ('+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr)':'')+'. Antippen zum Aktualisieren.',off:'Kein Internet. Änderungen werden hochgeladen, sobald du wieder online bist.',err:'Abgleich fehlgeschlagen: '+syncErr+'. Antippen, um es erneut zu versuchen.',busy:'Änderungen werden hochgeladen …'}[k];
+ ind.setAttribute('aria-label',ind.title);
+ ind.hidden=!sb||!user;
  if(!sb){w.textContent='Nur auf diesem Gerät gespeichert. (Online-Speicher ist noch nicht eingerichtet.)';$('#acct').hidden=true;return}
  $('#acct').hidden=!user;
  if(!user){w.textContent='Nicht angemeldet.';return}
  $('#acctMail').textContent=user.email||'';
- const n=pending(),parts=['Deine Tickets und Dokumente werden mit deinem Konto abgeglichen und sind auf jedem Gerät verfügbar, auf dem du angemeldet bist.'];
+ const parts=['Deine Tickets und Dokumente werden mit deinem Konto abgeglichen und sind auf jedem Gerät verfügbar, auf dem du angemeldet bist.'];
  if(n)parts.push(n+(n===1?' Änderung wartet':' Änderungen warten')+' auf Internet.');
  if(lastSync)parts.push('Zuletzt abgeglichen: '+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.');
  const err=syncErr||docErr;
