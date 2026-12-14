@@ -383,6 +383,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .app.adding #frm .fg input:focus,.app.adding #frm .fg select:focus,.app.adding #frm .fg textarea:focus{background:var(--card)}
 .app.adding #frm .sw,.app.adding #frm .radios label{background:var(--soft);box-shadow:none}
 .app.adding #frm .refbox input,.app.adding #frm .refbox select{background:var(--card)}
+/* Schalter: aus = helles Grau, an = Grün (gilt auch im Formular) */
+.sw input,.app.adding #frm .sw input{background:light-dark(#cfd4db,#4b525c);box-shadow:inset 0 0 0 1px light-dark(rgba(0,0,0,.06),rgba(255,255,255,.08))}
+.sw input:checked,.app.adding #frm .sw input:checked{background:#22a559;box-shadow:none}
+/* Kopfzeile: Knöpfe nicht quetschen */
+.topbar .tb,#syncInd{flex:none;white-space:nowrap}
+.topbar h1{flex:1 1 auto;min-width:0}
 /* ===================== Laptop / großer Bildschirm ===================== */
 @media (min-width:900px){
  .app{max-width:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
