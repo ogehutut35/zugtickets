@@ -714,7 +714,7 @@ function viaHint(r){const v={arr:r.querySelector('[data-k=arr]').value,dep:r.que
  h.className='xhint'+(m!=null&&m<SHORT?' short':'');h.textContent=m==null?'':`Umstiegszeit: ${fmtDur(m)}${m<SHORT?' – das ist knapp!':''}`}
 function renderVia(){
  $('#viaList').innerHTML=formVia.map((v,i)=>`<div class="via"><div class="vhead"><b>${i+1}. Umstieg</b><button type="button" class="frm" data-vrm="${i}" aria-label="Umstieg entfernen">✕</button></div>
-  <label class="vfull">Bahnhof<input data-k="st" list="dlSt" autocomplete="off" placeholder="z. B. Hannover Hbf" value="${esc(v.st||'')}"></label>
+  <label class="vfull">Bahnhof<input data-k="st" data-st autocomplete="off" placeholder="z. B. Hannover Hbf" value="${esc(v.st||'')}"></label>
   <label>Ankunft<input data-k="arr" type="time" value="${esc(v.arr||'')}"></label>
   <label>Weiterfahrt<input data-k="dep" type="time" value="${esc(v.dep||'')}"></label>
   <label class="vfull">Weiter mit Zug<input data-k="train" autocomplete="off" placeholder="z. B. ICE 557" value="${esc(v.train||'')}"></label>
@@ -938,8 +938,59 @@ function renderPeople(){
 }
 function renderStations(){renderPeople();
  const n={};allT.forEach(t=>[t.from,t.to,...viaList(t).map(v=>v.st)].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
+ stOwn=n;
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
+
+/* ---------- Bahnhofs-Vorschläge beim Tippen ---------- */
+// Eigene Liste statt <datalist>, weil Firefox auf dem Handy datalist kaum anzeigt.
+// Quelle: vendor/stations.js (alle DB-Bahnhöfe, nach Bedeutung sortiert) + deine schon benutzten Bahnhöfe.
+let stOwn={},stAll=null,stLoading=null,stBox=null,stInp=null,stItems=[],stSel=-1;
+const foldSt=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u');
+function loadStations(){
+ if(stAll||stLoading)return stLoading;
+ stLoading=new Promise(res=>{const sc=document.createElement('script');sc.src='vendor/stations.js';
+  sc.onload=()=>{stAll=(window.ZT_STATIONS||'').split('\n').filter(Boolean).map((n,i)=>({n,k:foldSt(n),r:i}));res()};
+  sc.onerror=()=>{stAll=[];res()};document.head.append(sc)});
+ return stLoading;
+}
+function stFind(q){
+ const f=foldSt(q.trim()),own=Object.keys(stOwn);
+ if(!f)return own.sort((a,b)=>stOwn[b]-stOwn[a]).slice(0,6);
+ const seen=new Set(),res=[];
+ const score=(n,k,rank)=>{if(k===f)return 0;if(k.startsWith(f))return 1;if(k.split(/[\s\-\/(),.]+/).some(w=>w.startsWith(f)))return 2;return-1};
+ own.forEach(n=>{const s=score(n,foldSt(n));if(s>=0){res.push({n,s,o:-stOwn[n],r:-1});seen.add(n)}});
+ (stAll||[]).forEach(x=>{if(seen.has(x.n))return;const s=score(x.n,x.k);if(s>=0)res.push({n:x.n,s,o:0,r:x.r})});
+ return res.sort((a,b)=>a.s-b.s||a.o-b.o||a.r-b.r).slice(0,8).map(x=>x.n);
+}
+function stShow(inp){
+ stInp=inp;const list=stFind(inp.value);stItems=list;stSel=-1;
+ if(!list.length||(list.length===1&&list[0]===inp.value.trim())){stHide();return}
+ if(!stBox){stBox=document.createElement('div');stBox.className='stsug';stBox.setAttribute('role','listbox');document.body.append(stBox);
+  stBox.addEventListener('pointerdown',e=>e.preventDefault());
+  stBox.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)stPick(+b.dataset.i)})}
+ const own=!inp.value.trim();
+ stBox.innerHTML=(own?'<div class="sth">Zuletzt benutzt</div>':'')+list.map((n,i)=>`<button type="button" role="option" data-i="${i}">${esc(n)}${stOwn[n]?'<small>benutzt</small>':''}</button>`).join('');
+ const r=inp.getBoundingClientRect(),below=innerHeight-r.bottom;
+ const w=Math.min(Math.max(r.width,300),innerWidth-16);stBox.style.width=w+'px';stBox.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+ if(below<220&&r.top>below){stBox.style.top='';stBox.style.bottom=(innerHeight-r.top+4)+'px'}else{stBox.style.bottom='';stBox.style.top=(r.bottom+4)+'px'}
+ stBox.hidden=false;
+}
+function stHide(){if(stBox)stBox.hidden=true;stSel=-1}
+function stPick(i){const n=stItems[i];if(!stInp||n==null)return;stInp.value=n;stInp.dispatchEvent(new Event('input',{bubbles:true}));stInp.dispatchEvent(new Event('change',{bubbles:true}));stHide()}
+function stMark(){if(!stBox)return;[...stBox.querySelectorAll('[data-i]')].forEach((b,i)=>b.classList.toggle('on',i===stSel));const b=stBox.querySelector('.on');if(b)b.scrollIntoView({block:'nearest'})}
+document.addEventListener('focusin',e=>{const i=e.target.closest&&e.target.closest('input[data-st]');if(!i)return;loadStations().then(()=>{if(document.activeElement===i)stShow(i)});stShow(i)});
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('input[data-st]');if(i&&e.isTrusted)stShow(i)});
+document.addEventListener('focusout',e=>{if(e.target===stInp)setTimeout(()=>{if(document.activeElement!==stInp)stHide()},120)});
+document.addEventListener('keydown',e=>{
+ if(!stBox||stBox.hidden||e.target!==stInp)return;
+ if(e.key==='ArrowDown'){stSel=Math.min(stItems.length-1,stSel+1);stMark();e.preventDefault()}
+ else if(e.key==='ArrowUp'){stSel=Math.max(0,stSel-1);stMark();e.preventDefault()}
+ else if(e.key==='Enter'&&stSel>=0){stPick(stSel);e.preventDefault()}
+ else if(e.key==='Escape')stHide();
+});
+$('#main').addEventListener('scroll',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)},{passive:true});
+window.addEventListener('resize',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)});
 function renderAll(){renderTickets();if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
 /* ---------- Dauerhafter Speicher ----------
  Bittet den Browser, die Offline-Kopie (Tickets, Dateien) nicht von selbst zu löschen, wenn der Gerätespeicher knapp wird. */
@@ -1117,14 +1168,14 @@ function cinHtml(){
   ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train);return`<button type="button" class="cinb" data-cin="${esc(t.id)}|${i}" ${tr?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(l.from)} → ${esc(l.to)}</b><small>${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${tr?'Einchecken':''}</span></button>`}).join('')}
   <details class="cinm"><summary>Anderen Zug einchecken</summary><div class="fg">
    <label class="full">Zug (Typ + Nummer)<input id="cinTrain" placeholder="z. B. ICE 845 oder RE 10213" autocomplete="off"></label>
-   <label>Ab<input id="cinFrom" list="dlSt" autocomplete="off"></label><label>Bis (optional)<input id="cinTo" list="dlSt" autocomplete="off"></label>
+   <label>Ab<input id="cinFrom" data-st autocomplete="off"></label><label>Bis (optional)<input id="cinTo" data-st autocomplete="off"></label>
    <button type="button" class="btn pri full" id="cinGo">Einchecken</button></div></details></section>`;
 }
 function tlxActHtml(j){
  if(!tlxTrav)return'';
  const arrived=j.to&&(j.ar||j.ap)&&Date.now()>(j.ar||j.ap);
  return`<section class="dbox"><h3>Fahrt ändern</h3>
-  <div class="tlxto"><input id="tlxNewTo" list="dlSt" placeholder="Anderes Ziel, z. B. Duisburg Hbf" autocomplete="off"><button type="button" class="btn" data-tto>Ziel setzen</button></div>
+  <div class="tlxto"><input id="tlxNewTo" data-st placeholder="Anderes Ziel, z. B. Duisburg Hbf" autocomplete="off"><button type="button" class="btn" data-tto>Ziel setzen</button></div>
   <div class="tlxact">${arrived?`<button type="button" class="btn pri" data-tout>Jetzt auschecken</button>`:''}<button type="button" class="btn danger${arrived?'':' full'}" data-tundo>Check-in rückgängig</button></div>
   <p class="hint2" style="margin:8px 0 0">Travelynx checkt dich nach der Ankunft auch von selbst aus.</p></section>`;
 }

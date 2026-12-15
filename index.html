@@ -697,6 +697,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .tlxact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .tlxact .full{grid-column:1/-1}
 .tlxto{display:flex;gap:8px;margin-top:8px}.tlxto input{flex:1 1 auto;min-width:0;width:auto}.tlxto .btn{flex:none;width:auto;padding:0 16px}
+
+/* Bahnhofs-Vorschläge */
+.credits{font-size:12px;color:var(--mut);text-align:center;margin:18px 8px 4px}
+.stsug{position:fixed;z-index:60;max-height:min(330px,45vh);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px}
+.stsug button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:600 15px "Plus Jakarta Sans",sans-serif;text-align:left;cursor:pointer}
+.stsug button:hover,.stsug button.on{background:var(--soft)}
+.stsug small{font-size:12px;color:var(--mut);font-weight:600;flex:none}
+.sth{font-size:12px;font-weight:700;color:var(--mut);padding:6px 12px 2px;text-transform:uppercase;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -750,8 +758,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   <section class="view" id="v-neu">
    <form id="frm" novalidate>
     <div class="fg">
-     <label>Von<input id="f-from" required autocomplete="off" list="dlSt" placeholder="z. B. Köln Hbf"></label>
-     <label>Nach<input id="f-to" required autocomplete="off" list="dlSt" placeholder="z. B. Berlin Hbf"></label>
+     <label>Von<input id="f-from" required autocomplete="off" data-st placeholder="z. B. Köln Hbf"></label>
+     <label>Nach<input id="f-to" required autocomplete="off" data-st placeholder="z. B. Berlin Hbf"></label>
      <label class="mfull">Datum<input id="f-date" type="date" required></label>
      <label>Abfahrt<input id="f-time" type="time"></label>
      <label>Ankunft<input id="f-arr" type="time"></label>
@@ -936,6 +944,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
     <p>Verschiebt alle Tickets in den Papierkorb.</p>
     <button class="btn danger" type="button" id="wipe">Alle löschen…</button>
    </div>
+   <p class="credits">Bahnhofsliste: Stationsdaten der DB Station&amp;Service AG (CC BY 4.0) · PDF-Anzeige: pdf.js (Apache 2.0)</p>
   </section>
  </main>
 
@@ -976,6 +985,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
