@@ -428,7 +428,7 @@ function route(){
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
- $('#tbBtn').hidden=v!=='neu'&&v!=='ticket';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':'Abbrechen';
+ $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':'Abbrechen';
  if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;
@@ -483,6 +483,26 @@ function item(t){
   <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${t.bc?`<span class="pill bc">${esc(bcShort(t.bc))}</span>`:''}${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   </article>`;
 }
+// Countdown für die Karte „Nächste Fahrt“
+function countdown(t,d,days){
+ if(days>1)return'In '+days+' Tagen';if(days===1)return'Morgen'+(t.time?' · '+t.time+' Uhr':'');
+ if(!t.time)return'Heute';
+ const now=new Date(),at=hm=>{const[h,m]=hm.split(':').map(Number);const x=new Date(d);x.setHours(h,m,0,0);return x};
+ const m=Math.round((at(t.time)-now)/6e4);
+ if(m>0)return'Heute · in '+(m<60?m+' Min.':Math.floor(m/60)+' Std.'+(m%60?' '+m%60+' Min.':''));
+ if(t.arr&&(nextDay(t)||at(t.arr)>now))return'Heute · unterwegs';
+ return'Heute';
+}
+// Kerben der Ticketkarte genau auf die gestrichelte Linie setzen
+function placeNotch(){const n=$('#next'),i=n.querySelector('.info');if(i&&n.offsetParent)n.style.setProperty('--notch',i.offsetTop+'px')}
+window.addEventListener('resize',placeNotch);
+const tile=(cls,go,num,label,sub)=>`<button type="button" class="${cls}${num?'':' zero'}" data-go="${go}"><b>${num}</b><span>${label}</span><small>${sub?esc(sub):'&nbsp;'}</small></button>`;
+// Einklappbarer Hinweis (Noch nutzbar / Zu klären)
+const openBox={};
+const fold=(key,cls,title,sub,inner)=>{const o=!!openBox[key];return`<section class="fold ${cls}${o?' open':''}" id="${key}box"><button type="button" class="fhead" data-fold="${key}" aria-expanded="${o}"><i></i><span class="ft"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>${o?`<div class="fbody">${inner}</div>`:''}</section>`};
+['#keep','#ask'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('[data-fold]');if(!b)return;e.stopImmediatePropagation();openBox[b.dataset.fold]=!openBox[b.dataset.fold];renderTickets()},true));
+// Countdown jede Minute auffrischen
+setInterval(()=>{if($('#v-tickets').classList.contains('on')&&!document.hidden)renderTickets()},60000);
 function renderTickets(){
  const td=today();
  const by=k=>tickets.filter(t=>shown(t).k===k);
@@ -496,25 +516,31 @@ function renderTickets(){
  const nx=up.filter(t=>t.date>=td).sort(asc)[0],n=$('#next');
  if(loaded&&nx){
   const d=pd(nx.date),days=Math.round((d-pd(td))/864e5);
-  const when=days===0?'Heute':days===1?'Morgen':'In '+days+' Tagen';
+  const when=countdown(nx,d,days);
   n.className='next';n.dataset.id=nx.id;
-  n.innerHTML=`<span class="lab">Nächste Fahrt · ${esc(when)}</span>
+  n.innerHTML=`<span class="lab">Nächste Fahrt</span><div class="cd">${esc(when)}</div>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
    <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(bcShort(nx.bc))}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+  placeNotch();
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
  // Übersicht
  $('#mini').innerHTML=loaded?`
-  <button type="button" class="s-up" data-go="up"><b>${up.length}</b><span>anstehend</span></button>
-  <button type="button" class="s-ask" data-go="ask"><b>${ask.length}</b><span>zu klären</span></button>
-  <button type="button" class="s-no" data-go="no"><b>${no.length}</b><span>nicht benutzt${no.length?' · '+esc(eur(noVal)):''}</span></button>`:'';
+  ${tile('s-up','up',up.length,'anstehend',up.length?eur(up.reduce((s,t)=>s+(+t.price||0),0)):'')}
+  ${tile('s-ask','ask',ask.length,'zu klären',ask.length?'Status fehlt':'')}
+  ${tile('s-no','no',no.length,'ungenutzt',no.length?eur(noVal):'')}`:'';
+
+ // Untertitel oben
+ const mon=d=>d.toLocaleDateString('de-DE',{month:'long'}),now=pd(td),thisM=td.slice(0,7);
+ const nThis=up.filter(t=>t.date>=td&&t.date.slice(0,7)===thisM).length;
+ $('#subT').textContent=!loaded?'':nThis?nThis+(nThis===1?' Fahrt':' Fahrten')+' im '+mon(now)+' geplant':nx?'Nächste Fahrt im '+mon(pd(nx.date))+(nx.date.slice(0,4)!==td.slice(0,4)?' '+nx.date.slice(0,4):''):'Keine Fahrt geplant';
 
  // Zu klären
  const keep=tickets.filter(keepable).filter(t=>(keepDays(t)??0)>=0).sort((a,b)=>(a.keepUntil||'9').localeCompare(b.keepUntil||'9'));
- $('#keep').innerHTML=keep.length?`<section class="keepbox"><h3>Noch nutzbare Tickets (${keep.length})</h3><p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}</section>`:'';
- $('#ask').innerHTML=ask.length?`<section class="ask" id="askbox"><h3>Zu klären (${ask.length})</h3><p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
+ $('#keep').innerHTML=keep.length?fold('keep','s-ok',keep.length+(keep.length===1?' Ticket':' Tickets')+' noch nutzbar','für eine andere Fahrt'+(keep[0].keepUntil?' · bis '+fmtD(keep[0].keepUntil):''),`<p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}`):'';
+ $('#ask').innerHTML=ask.length?fold('ask','s-ask',ask.length+(ask.length===1?' Fahrt':' Fahrten')+' zu klären','Bist du gefahren? Status eintragen',`<p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
-   <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}</section>`:'';
+   <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}`):'';
 
  // Liste
  const q=$('#q').value.trim().toLowerCase();
@@ -550,7 +576,7 @@ $('#ask').addEventListener('click',e=>{
 });
 $('#mini').addEventListener('click',e=>{
  const b=e.target.closest('[data-go]');if(!b)return;
- if(b.dataset.go==='ask'){const a=$('#askbox');if(a)a.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(b.dataset.go==='ask'){openBox.ask=true;renderTickets();const a=$('#askbox');if(a)a.scrollIntoView({behavior:'smooth',block:'start'});return}
  setFilter(b.dataset.go);$('#fSeg').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('#next').addEventListener('click',e=>{const t=tickets.find(x=>x.id===$('#next').dataset.id);if(!t)return;if(e.target.closest('[data-files]'))openViewer(t.files,0,null,t);else showTicket(t)});
@@ -866,6 +892,15 @@ $('#trashEmpty').addEventListener('click',()=>{
  if(Date.now()-emptyArmed>4000){emptyArmed=Date.now();b.textContent='Alles endgültig löschen? Nochmal tippen';return}
  const items=trashItems();items.forEach(i=>hardDelete(i.tb,i.x));toast(items.length+' Einträge endgültig gelöscht.');
 });
+
+/* ---------- Akzentfarbe ---------- */
+function applyAccent(a){
+ if(a&&a!=='red')document.documentElement.dataset.accent=a;else delete document.documentElement.dataset.accent;
+ try{if(a&&a!=='red')localStorage.setItem('zt.accent',a);else localStorage.removeItem('zt.accent')}catch(e){}
+ document.querySelectorAll('#accSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acc===(a||'red')));
+}
+document.querySelectorAll('#accSeg button').forEach(b=>b.addEventListener('click',()=>applyAccent(b.dataset.acc)));
+applyAccent(document.documentElement.dataset.accent||'red');
 
 /* ---------- Hell / Dunkel ---------- */
 function applyTheme(t){
