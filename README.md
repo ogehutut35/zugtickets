@@ -4,6 +4,8 @@ Eine installierbare Web-App (PWA) für Fernzug-Fahrkarten: Strecke, Datum, Zug, 
 (anstehend, gefahren, nicht benutzt) samt Erstattung.
 Fotos und Dateien lassen sich an Tickets anhängen oder im Bereich „Dokumente“ ablegen.
 Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop ab.
+Optional liest die App über den Status-Token von [Travelynx](https://travelynx.de) mit, in welchem Zug du eingecheckt bist,
+und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Ticket zu übernehmen (Mehr → Travelynx; der Token bleibt nur auf dem Gerät).
 
 ## Dateien
 
@@ -16,7 +18,7 @@ Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop a
 | `supabase-2fa.sql` | Optional: erzwingt die Zwei-Faktor-Anmeldung auf dem Server. Nur ausführen, wenn du 2FA nutzt (dann in `app.js` `MFA_AN` auf `true` setzen). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
 | `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
-| `vendor/` | Supabase-Bibliothek (Version 2.120.0), lokal mitgeliefert, damit die App offline startet |
+| `vendor/` | Supabase-Bibliothek (Version 2.120.0) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
 ## Einrichten
 

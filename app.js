@@ -255,7 +255,7 @@ $('#logout').addEventListener('click',async()=>{
  const b=$('#logout'),n=pending();
  if(Date.now()-outArmed>4000){outArmed=Date.now();b.textContent=n?'Achtung: '+n+' Änderungen nicht hochgeladen. Trotzdem abmelden?':'Wirklich abmelden? Nochmal tippen';return}
  outArmed=0;b.textContent='Abmelden';
- Object.values(K).forEach(ls.del);setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
+ Object.values(K).forEach(ls.del);tlxForget();setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
  try{await sb.auth.signOut({scope:'local'})}catch(e){}
  setUser(null);renderAll();
 });
@@ -529,7 +529,7 @@ function renderTickets(){
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt</span><div class="cd">${esc(when)}</div>
    <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(bcShort(nx.bc))}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(bcShort(nx.bc))}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${typeof tlxLive==='function'?tlxLive(nx):''}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
   placeNotch();
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
@@ -547,6 +547,7 @@ function renderTickets(){
  // Zu klären
  const keep=tickets.filter(keepable).filter(t=>(keepDays(t)??0)>=0).sort((a,b)=>(a.keepUntil||'9').localeCompare(b.keepUntil||'9'));
  $('#keep').innerHTML=keep.length?fold('keep','s-ok',keep.length+(keep.length===1?' Ticket':' Tickets')+' noch nutzbar','für eine andere Fahrt'+(keep[0].keepUntil?' · bis '+fmtD(keep[0].keepUntil):''),`<p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}`):'';
+ $('#tlxs').innerHTML=typeof tlxHtml==='function'?tlxHtml():'';
  $('#ask').innerHTML=ask.length?fold('ask','s-ask',ask.length+(ask.length===1?' Fahrt':' Fahrten')+' zu klären','Bist du gefahren? Status eintragen',`<p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
    <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}`):'';
@@ -958,6 +959,112 @@ $('#persistBtn').addEventListener('click',()=>askPersist(true));
 // beim ersten Tippen in der App einmal nachfragen (Firefox zeigt dann eine Rückfrage)
 document.addEventListener('pointerdown',()=>{if(!ls.get('zt.persistAsked',false)){ls.set('zt.persistAsked',true);askPersist(false)}},{once:true,capture:true});
 showPersist();
+
+/* ---------- Travelynx (nur lesen, über den Status-Token) ---------- */
+// Die App fragt travelynx.de, in welchem Zug du eingecheckt bist bzw. zuletzt warst.
+// Der Token bleibt nur auf diesem Gerät. Gesehene Fahrten werden gesammelt (zt.tlxLog),
+// weil Travelynx immer nur die letzte Fahrt verrät.
+const TLX_API='https://travelynx.de/api/v1/status/';
+const tlxOk=x=>/^\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+let tlxTok=ls.get('zt.tlx',''),tlxSt=null,tlxErr='',tlxAt=0,tlxBusy=false;
+let tlxLog=ls.get('zt.tlxLog',[]),tlxDone=ls.get('zt.tlxDone',[]);
+const p2=n=>String(n).padStart(2,'0');
+const tsD=v=>v==null||v===''?null:new Date(typeof v==='number'||/^\d+$/.test(v)?(+v)*1000:v);
+const ymdOf=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const hmOf=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+const normSt=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/\b(hbf|hauptbahnhof|bf|bahnhof)\b/g,'').replace(/[^a-z0-9]/g,'');
+const sameSt=(a,b)=>{a=normSt(a);b=normSt(b);if(!a||!b)return false;if(a===b)return true;const[k,l]=a.length<b.length?[a,b]:[b,a];return k.length>=4&&l.startsWith(k)};
+function tlxJourney(st){
+ if(!st||!st.fromStation||!st.fromStation.name)return null;
+ const f=st.fromStation,t=st.toStation||{},tr=st.train||{};
+ const regio=/^(RE|RB|S|IRE|MEX|U|STR|BUS|FEX|RS)$/i.test(tr.type||'');
+ const dp=tsD(f.scheduledTime),dr=tsD(f.realTime),ap=tsD(t.scheduledTime),ar=tsD(t.realTime);
+ return{key:[tr.type,tr.no,f.scheduledTime].join('|'),train:[tr.type,regio&&tr.line?tr.line:(tr.no||tr.line)].filter(Boolean).join(' '),
+  from:f.name,to:t.name||'',dp:dp&&+dp,dr:dr&&+dr,ap:ap&&+ap,ar:ar&&+ar,inTrain:!!st.checkedIn,seen:Date.now()};
+}
+function tlxRemember(j){
+ if(!j)return;const i=tlxLog.findIndex(x=>x.key===j.key);
+ if(i>=0)tlxLog[i]={...tlxLog[i],...j};else tlxLog.unshift(j);
+ tlxLog=tlxLog.slice(0,40);ls.set('zt.tlxLog',tlxLog);
+}
+async function tlxFetch(manual){
+ if(!tlxTok||tlxBusy)return;if(!navigator.onLine){if(manual)toast('Du bist offline.');return}
+ tlxBusy=true;
+ try{
+  const r=await fetch(TLX_API+encodeURIComponent(tlxTok),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok||!j||j.error){const m=j&&j.error?String(j.error):'';tlxErr=/token|user/i.test(m)?'Travelynx kennt diesen Token nicht. Erzeuge dort einen neuen Status-Token und trag ihn hier ein.':m?'Travelynx meldet: '+m:'Travelynx antwortet nicht ('+r.status+').';tlxSt=null}
+  else{tlxErr='';tlxSt=j;tlxAt=Date.now();tlxRemember(tlxJourney(j))}
+ }catch(e){tlxErr='Travelynx ist gerade nicht erreichbar.'}
+ tlxBusy=false;
+ if(manual)toast(tlxErr||'Travelynx aktualisiert.');
+ renderTlxBox();renderTickets();
+}
+// Vorschläge: abgeschlossene Fahrt, deren Ziel zu einem Ticket an diesem Tag passt
+function tlxMatches(){
+ const out=[];
+ for(const j of tlxLog){
+  if(j.inTrain||!j.to||!(j.ar||j.ap)||tlxDone.includes(j.key))continue;
+  const day=ymdOf(new Date(j.dp||j.ap));
+  const t=tickets.find(t=>t.date===day&&sameSt(t.to,j.to)); // Ziel + Tag reichen (bei Umstiegen ist der Start der letzten Fahrt ein anderer Bahnhof)
+  if(!t)continue;const st=stateOf(t);
+  if(st==='unused'||(st==='scanned'&&t.actArr))continue;
+  const act=hmOf(new Date(j.ar||j.ap)),plan=t.arr||(j.ap?hmOf(new Date(j.ap)):'');
+  let d=plan?spanMin(plan,act):0;if(d==null||d>720)d=0;
+  out.push({j,t,act,plan,d});
+ }
+ return out;
+}
+function tlxHtml(){
+ if(!tlxTok)return'';
+ const m=tlxMatches();if(!m.length)return'';
+ return`<section class="tlxs"><h3><span class="tlxlogo">T</span>Travelynx: ${m.length===1?'Fahrt':'Fahrten'} gefunden</h3>${m.map(({j,t,act,plan,d})=>`<div class="tlxq" data-k="${esc(j.key)}" data-id="${esc(t.id)}">
+  <b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc(fmtD(t.date))}${j.train?' · '+esc(j.train):''} · angekommen ${esc(act)} Uhr${plan?d?` · <span class="late">+${d} Min.</span>`:' · pünktlich':''}</small>
+  <span class="tlxhint">${stateOf(t)==='scanned'?'Ankunft und Verspätung übernehmen?':'Als „Gefahren“ markieren und Ankunft übernehmen?'}</span>
+  <div class="row"><button type="button" class="btn pri" data-tok>Übernehmen</button><button type="button" class="btn" data-tno>Ignorieren</button></div></div>`).join('')}</section>`;
+}
+$('#tlxs').addEventListener('click',e=>{
+ const q=e.target.closest('.tlxq');if(!q||!store)return;
+ const done=()=>{tlxDone.push(q.dataset.k);tlxDone=tlxDone.slice(-200);ls.set('zt.tlxDone',tlxDone)};
+ if(e.target.closest('[data-tno]')){done();renderTickets();return}
+ if(!e.target.closest('[data-tok]'))return;
+ const m=tlxMatches().find(x=>x.j.key===q.dataset.k);if(!m)return;
+ store.save(withState({...m.t,actArr:m.act,arr:m.t.arr||m.plan,delay:m.d?String(m.d):''},'scanned'));
+ done();toast(m.d?'Übernommen: '+m.d+' Min. Verspätung.':'Übernommen: pünktlich angekommen.');
+});
+// Live-Zeile für die Karte „Nächste Fahrt“
+function tlxLive(nx){
+ if(!tlxSt||!tlxSt.checkedIn||!nx||Date.now()-tlxAt>15*6e4)return'';
+ const j=tlxJourney(tlxSt);if(!j)return'';
+ if(ymdOf(new Date(j.dp))!==nx.date||!(sameSt(nx.from,j.from)||sameSt(nx.to,j.to)||viaList(nx).some(v=>sameSt(v.st,j.from)||sameSt(v.st,j.to))))return'';
+ const late=j.ar&&j.ap?Math.round((j.ar-j.ap)/6e4):j.dr&&j.dp?Math.round((j.dr-j.dp)/6e4):0;
+ return`<div class="tlxlive"><span class="tlxlogo">T</span>Eingecheckt${j.train?' in '+esc(j.train):''}${j.to?' · Ankunft '+esc(hmOf(new Date(j.ar||j.ap)))+(late>0?` <b class="late">+${late}</b>`:''):''}</div>`;
+}
+// Einstellungen
+function renderTlxBox(){
+ const on=!!tlxTok;$('#tlxOff').hidden=on;$('#tlxOn').hidden=!on;$('#tlxErr').textContent=tlxErr&&on?tlxErr:'';
+ if(!on)return;
+ const j=tlxSt&&tlxJourney(tlxSt);
+ $('#tlxState').innerHTML=!tlxAt?'Verbunden. Noch nicht abgerufen.':
+  (tlxSt&&tlxSt.checkedIn&&j?`<b>Eingecheckt</b>${j.train?' in '+esc(j.train):''}: ${esc(j.from)}${j.to?' → '+esc(j.to):''}`:j?`Zuletzt: ${esc(j.from)} → ${esc(j.to||'?')}${j.train?' ('+esc(j.train)+')':''}`:'Verbunden. Noch keine Fahrt.')+
+  `<br><small>Abgerufen um ${esc(hmOf(new Date(tlxAt)))} Uhr</small>`;
+}
+$('#tlxSave').addEventListener('click',()=>{
+ const v=$('#tlxTok').value.trim();
+ if(!tlxOk(v)){$('#tlxErr').textContent='Das sieht nicht wie ein Status-Token aus. Er hat die Form „Zahl-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx“.';return}
+ tlxTok=v;ls.set('zt.tlx',v);$('#tlxTok').value='';tlxErr='';renderTlxBox();tlxFetch(true);
+});
+$('#tlxNow').addEventListener('click',()=>tlxFetch(true));
+let tlxDelArmed=0;
+$('#tlxDel').addEventListener('click',()=>{
+ const b=$('#tlxDel');if(Date.now()-tlxDelArmed>4000){tlxDelArmed=Date.now();b.textContent='Wirklich trennen?';return}
+ b.textContent='Trennen';tlxForget();toast('Travelynx getrennt.');
+});
+function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];['zt.tlx','zt.tlxLog','zt.tlxDone'].forEach(ls.del);renderTlxBox();renderTickets()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-tlxAt>60000)tlxFetch()});
+setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
+window.addEventListener('online',()=>tlxFetch());
+renderTlxBox();tlxFetch();
 
 renderAll();route();initAuth();
 
