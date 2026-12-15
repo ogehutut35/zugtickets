@@ -1059,7 +1059,7 @@ async function tlxFetch(manual){
   const r=await fetch(TLX_API+encodeURIComponent(tlxTok),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||!j||j.error){const m=j&&j.error?String(j.error):'';tlxErr=/token|user/i.test(m)?'Travelynx kennt diesen Token nicht. Erzeuge dort einen neuen Status-Token und trag ihn hier ein.':m?'Travelynx meldet: '+m:'Travelynx antwortet nicht ('+r.status+').';tlxSt=null}
-  else{tlxErr='';tlxSt=j;tlxAt=Date.now();tlxRemember(tlxJourney(j))}
+  else{tlxErr='';tlxSt=j;tlxAt=Date.now();if(j.checkedIn)tlxFail='';tlxRemember(tlxJourney(j))}
  }catch(e){tlxErr='Travelynx ist gerade nicht erreichbar.'}
  tlxBusy=false;
  if(manual)toast(tlxErr||'Travelynx aktualisiert.');
@@ -1143,7 +1143,7 @@ const canTravel=()=>!!(tlxTrav&&sb&&user&&!user.offline);
 const parseTrain=x=>{const m=String(x||'').trim().match(/^([A-Za-zÄÖÜäöü]{1,6})\s*(\d{1,6})$/);return m?{type:m[1].toUpperCase(),no:m[2]}:null};
 function tlxErrDe(e){
  e=String(e||'');
- if(/Train not found/i.test(e))return'Travelynx findet diesen Zug gerade nicht am Startbahnhof. Einchecken klappt nur rund um die Abfahrt (etwa 40 Min. vorher bis 2 Std. danach) und mit der richtigen Zugnummer, z. B. „RE 10213“ statt „RE 2“.';
+ if(/Train not found/i.test(e))return'Travelynx findet diesen Zug über die Schnittstelle nicht. Das passiert vor allem bei Regionalzügen, weil Travelynx dafür eine veraltete Datenquelle der Bahn nutzt. Prüfe auch die Zugnummer (z. B. „RE 10213“ statt „RE 2“) und ob die Abfahrt höchstens 40 Min. entfernt ist.';
  if(/Unknown fromStation/i.test(e))return'Travelynx kennt den Startbahnhof nicht. Prüfe die Schreibweise.';
  if(/Unknown toStation/i.test(e))return'Travelynx kennt den Zielbahnhof nicht. Prüfe die Schreibweise.';
  if(/Invalid token|Malformed token|Travel-Token/i.test(e))return'Der Travel-Token ist ungültig. Erzeuge bei Travelynx einen neuen und trag ihn hier ein.';
@@ -1151,8 +1151,8 @@ function tlxErrDe(e){
  if(/not checked in|nicht eingecheckt/i.test(e))return'Du bist bei Travelynx gerade nicht eingecheckt.';
  return e||'Unbekannter Fehler.';
 }
-function applyTlxStatus(st){if(!st)return;tlxSt=st;tlxAt=Date.now();tlxErr='';tlxRemember(tlxJourney(st));renderTlxBox();renderTickets();renderTlxView()}
-let tlxActing=false;
+function applyTlxStatus(st){if(!st)return;if(st.checkedIn)tlxFail='';tlxSt=st;tlxAt=Date.now();tlxErr='';tlxRemember(tlxJourney(st));renderTlxBox();renderTickets();renderTlxView()}
+let tlxActing=false,tlxFail='';
 async function tlxTravel(body,okMsg){
  if(tlxActing)return null;
  if(!tlxTrav){toast('Speichere zuerst unten deinen Travel-Token.');return null}
@@ -1165,8 +1165,12 @@ async function tlxTravel(body,okMsg){
    if(!msg)msg=/FunctionsFetchError|FunctionsRelayError/.test(error.name)||/404|not found|Failed to send/i.test(error.message||'')?'Der Vermittler „travelynx“ bei Supabase antwortet nicht. Ist er eingerichtet?':error.message;
    throw new Error(msg)}
   if(!data||!data.success){if(data&&data.status)applyTlxStatus(data.status);throw new Error(tlxErrDe(data&&data.error))}
-  applyTlxStatus(data.status);toast(okMsg);return data;
- }catch(e){toast(e.message||String(e));return null}
+  tlxFail='';applyTlxStatus(data.status);toast(okMsg);return data;
+ }catch(e){
+  const m=e.message||String(e);
+  // Beim Einchecken: Ausweg über die Travelynx-Seite anbieten und den echten Stand neu abrufen
+  if(body.action==='checkin'){tlxFail=m;renderTlxView();setTimeout(()=>tlxFetch(),1500)}else toast(m);
+  return null}
  finally{tlxActing=false;document.body.classList.remove('tlxbusy')}
 }
 // Vorschläge zum Einchecken: Teilstrecken der heutigen Tickets
@@ -1174,7 +1178,8 @@ function cinHtml(){
  if(!tlxTrav)return'';
  const td=today(),list=tickets.filter(t=>t.date===td&&stateOf(t)==='open').sort(asc);
  const rows=list.flatMap(t=>legs(t).map((l,i)=>({t,l,i})));
- return`<section class="cin"><h3>Einchecken</h3>${rows.length?'':'<p class="hint2">Heute steht kein Ticket an. Du kannst unten trotzdem jeden Zug eintragen.</p>'}
+ const fail=tlxFail?`<div class="cinfail"><b>Einchecken hat nicht geklappt</b><p>${esc(tlxFail)}</p><a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Stattdessen bei Travelynx einchecken ↗</a><p class="hint2">Danach erscheint deine Fahrt hier automatisch, sobald du zurück in die App wechselst.</p><button type="button" class="linkbtn" data-cfx>Hinweis ausblenden</button></div>`:'';
+ return`<section class="cin"><h3>Einchecken</h3>${fail}${rows.length?'':'<p class="hint2">Heute steht kein Ticket an. Du kannst unten trotzdem jeden Zug eintragen.</p>'}
   ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train);return`<button type="button" class="cinb" data-cin="${esc(t.id)}|${i}" ${tr?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(l.from)} → ${esc(l.to)}</b><small>${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${tr?'Einchecken':''}</span></button>`}).join('')}
   <details class="cinm"><summary>Anderen Zug einchecken</summary><div class="fg">
    <label class="full">Zug (Typ + Nummer)<input id="cinTrain" placeholder="z. B. ICE 845 oder RE 10213" autocomplete="off"></label>
@@ -1191,6 +1196,7 @@ function tlxActHtml(j){
 }
 let undoArmed=0;
 $('#tlxLive').addEventListener('click',async e=>{
+ if(e.target.closest('[data-cfx]')){tlxFail='';renderTlxView();return}
  const c=e.target.closest('[data-cin]');
  if(c){const[id,i]=c.dataset.cin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const l=legs(t)[+i],tr=parseTrain(l&&l.train);if(!tr)return;
   await tlxTravel({action:'checkin',train:tr,fromStation:l.from,toStation:l.to},'Eingecheckt in '+l.train+'.');return}
@@ -1259,7 +1265,7 @@ $('#tlxDel').addEventListener('click',async()=>{
  tlxForget();toast('Travelynx getrennt.');
 });
 function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];tlxTrav='';['zt.tlx','zt.tlxLog','zt.tlxDone','zt.tlxTravel'].forEach(ls.del);renderTlxTrav();renderTlxBox();renderTickets();renderTlxView()}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-tlxAt>60000)tlxFetch()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(tlxFail||Date.now()-tlxAt>60000))tlxFetch()});
 setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
 window.addEventListener('online',()=>tlxFetch());
 renderTlxBox();tlxFetch();
