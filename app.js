@@ -106,8 +106,9 @@ async function sync(){
   derive();
   docErr=r2.error?r2.error.message:'';
   queue.forEach(apply);persist();
-  lastSync=Date.now();syncErr='';renderAll();
+  lastSync=Date.now();syncErr='';
  }catch(e){syncErr=(e&&e.message)||String(e)}
+ try{renderAll()}catch(e){console.error(e)} // Anzeigefehler sind kein Abgleichfehler
  syncing=false;showSync();
  if(!syncErr)purgeOld();
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
@@ -1034,9 +1035,10 @@ const tlxOk=x=>/^\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 let tlxTok=ls.get('zt.tlx',''),tlxSt=null,tlxErr='',tlxAt=0,tlxBusy=false;
 let tlxLog=ls.get('zt.tlxLog',[]),tlxDone=ls.get('zt.tlxDone',[]);
 const p2=n=>String(n).padStart(2,'0');
-const tsD=v=>v==null||v===''?null:new Date(typeof v==='number'||/^\d+$/.test(v)?(+v)*1000:v);
-const ymdOf=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
-const hmOf=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+const tsD=v=>{if(v==null||v===''||v===0||v==='0')return null;const d=new Date(typeof v==='number'||/^\d+$/.test(v)?(+v)*1000:v);return isNaN(d)||+d<=0?null:d};
+const okD=d=>{if(d==null||d==='')return null;if(!(d instanceof Date))d=new Date(d);return isNaN(d)||+d<=0?null:d};
+const ymdOf=d=>!(d=okD(d))?'':d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const hmOf=d=>!(d=okD(d))?'':p2(d.getHours())+':'+p2(d.getMinutes());
 const normSt=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/\b(hbf|hauptbahnhof|bf|bahnhof)\b/g,'').replace(/[^a-z0-9]/g,'');
 const sameSt=(a,b)=>{a=normSt(a);b=normSt(b);if(!a||!b)return false;if(a===b)return true;const[k,l]=a.length<b.length?[a,b]:[b,a];return k.length>=4&&l.startsWith(k)};
 function tlxJourney(st){
@@ -1103,7 +1105,7 @@ function tlxLiveHtml(){
    ${tlxTrav?cinHtml():`<a class="btn pri tlxgo" href="https://travelynx.de/" target="_blank" rel="noopener">Bei Travelynx einchecken ↗</a>`}`}
  const j=tlxJourney(tlxSt),now=Date.now(),t=tlxTicketFor(j);
  const dDep=j.dr&&j.dp?mins(j.dr-j.dp):0,dArr=j.ar&&j.ap?mins(j.ar-j.ap):0,arrAt=j.ar||j.ap;
- const cd=!j.to?'Ziel noch nicht gewählt':arrAt>now?'Ankunft in '+(mins(arrAt-now)<60?mins(arrAt-now)+' Min.':Math.floor(mins(arrAt-now)/60)+' Std. '+(mins(arrAt-now)%60)+' Min.'):'Angekommen';
+ const cd=!j.to?'Ziel noch nicht gewählt':!arrAt?'Unterwegs':arrAt>now?'Ankunft in '+(mins(arrAt-now)<60?mins(arrAt-now)+' Min.':Math.floor(mins(arrAt-now)/60)+' Std. '+(mins(arrAt-now)%60)+' Min.'):'Angekommen';
  const tm=(real,plan,d)=>`<b>${esc(hmOf(new Date(real||plan)))}</b>${d?` <span class="${d>0?'late':'ok'}">${d>0?'+'+d:d}</span>`:''}`;
  const stops=(tlxSt.intermediateStops||[]).map(x=>({name:x.name,p:tsD(x.scheduledArrival||x.scheduledDeparture),r:tsD(x.realArrival||x.realDeparture)})).filter(x=>x.name&&(x.r||x.p)&&+(x.r||x.p)>now-60000);
  const li=(name,p,r,end)=>{const d=p&&r?mins(r-p):0;return`<li${end?' class="end"':''}><span class="tm">${esc(hmOf(r||p))}</span><span>${esc(name)}</span><span class="dl${d>0?' l':''}">${d?delTxt(d):''}</span></li>`};
@@ -1241,7 +1243,7 @@ function tlxLive(nx){
  const j=tlxJourney(tlxSt);if(!j)return'';
  if(ymdOf(new Date(j.dp))!==nx.date||!(sameSt(nx.from,j.from)||sameSt(nx.to,j.to)||viaList(nx).some(v=>sameSt(v.st,j.from)||sameSt(v.st,j.to))))return'';
  const late=j.ar&&j.ap?Math.round((j.ar-j.ap)/6e4):j.dr&&j.dp?Math.round((j.dr-j.dp)/6e4):0;
- return`<div class="tlxlive"><span class="tlxlogo">T</span>Eingecheckt${j.train?' in '+esc(j.train):''}${j.to?' · Ankunft '+esc(hmOf(new Date(j.ar||j.ap)))+(late>0?` <b class="late">+${late}</b>`:''):''}</div>`;
+ return`<div class="tlxlive"><span class="tlxlogo">T</span>Eingecheckt${j.train?' in '+esc(j.train):''}${j.to&&(j.ar||j.ap)?' · Ankunft '+esc(hmOf(new Date(j.ar||j.ap)))+(late>0?` <b class="late">+${late}</b>`:''):''}</div>`;
 }
 // Einstellungen
 function renderTlxBox(){
