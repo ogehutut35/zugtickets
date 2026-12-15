@@ -649,6 +649,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 #tlxErr:empty{display:none}
 #tlxHist+#tlxBox{margin-top:16px}
 .row2b{display:flex;gap:8px}.row2b .btn{flex:1}
+.tokman{margin-top:14px;padding-top:6px;border-top:1px solid var(--line)}.tokman .btn{margin-top:8px}
 
 /* Travelynx-Bereich */
 .mlink{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink)}
@@ -873,7 +874,7 @@ details.hid .btn{margin-top:6px}
     </div>
     <div id="tlxOn" hidden>
      <p id="tlxState"></p>
-     <div class="row2b"><button class="btn" type="button" id="tlxNow">Jetzt abrufen</button><button class="btn danger" type="button" id="tlxDel">Trennen</button></div>
+     <button class="btn" type="button" id="tlxNow">Jetzt abrufen</button>
      <div class="tlxtrav">
       <h4>Einchecken aus der App</h4>
       <div id="tlxTravOff">
@@ -883,9 +884,14 @@ details.hid .btn{margin-top:6px}
       </div>
       <div id="tlxTravOn" hidden>
        <p class="hint2" id="tlxTravInfo">Travel-Token gespeichert. Oben kannst du jetzt direkt einchecken.</p>
-       <button class="btn danger" type="button" id="tlxTravDel">Travel-Token entfernen</button>
       </div>
      </div>
+     <details class="hid tokman">
+      <summary class="acctog">Tokens verwalten<i>›</i></summary>
+      <p class="hint2">Hier kannst du die gespeicherten Tokens von diesem Gerät löschen. Danach musst du sie bei Travelynx neu holen.</p>
+      <button class="btn danger" type="button" id="tlxTravDel">Travel-Token entfernen</button>
+      <button class="btn danger" type="button" id="tlxDel">Travelynx trennen (beide Tokens löschen)</button>
+     </details>
     </div>
     <p class="err" id="tlxErr"></p>
    </div>
@@ -1011,6 +1017,6 @@ details.hid .btn{margin-top:6px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

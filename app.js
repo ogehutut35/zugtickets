@@ -1211,7 +1211,7 @@ $('#tlxLive').addEventListener('click',async e=>{
   await tlxTravel({action:'undo'},'Check-in rückgängig gemacht.');return}
 });
 function renderTlxTrav(){
- const on=!!tlxTrav;$('#tlxTravOff').hidden=on;$('#tlxTravOn').hidden=!on;
+ const on=!!tlxTrav;$('#tlxTravOff').hidden=on;$('#tlxTravOn').hidden=!on;$('#tlxTravDel').hidden=!on;
  if(on)$('#tlxTravInfo').textContent=!sb?'Travel-Token gespeichert – zum Einchecken muss die App aber mit Supabase verbunden sein.':'Travel-Token gespeichert. Oben im Bereich kannst du jetzt direkt einchecken.';
 }
 $('#tlxTravSave').addEventListener('click',()=>{
