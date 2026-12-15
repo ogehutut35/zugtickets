@@ -516,17 +516,19 @@ function renderTickets(){
  // Liste
  const q=$('#q').value.trim().toLowerCase();
  const match=t=>!q||[t.from,t.to,t.train,t.book,t.note,t.seat,t.tarif,t.bc,t.zb?'Zugbindung aufgehoben':'',delayed(t)?'Verspätung':'',t.whoName,paxList(t).join(' '),viaList(t).map(v=>v.st+' '+(v.train||'')).join(' ')].join(' ').toLowerCase().includes(q);
- let arr=tickets.filter(match);
+ let arr=tickets.filter(match),pastFrom=null;
  if(filter==='up')arr=arr.filter(t=>shown(t).k==='up').sort(asc);
  else if(filter==='done')arr=arr.filter(t=>shown(t).k==='ok').sort((a,b)=>asc(b,a));
  else if(filter==='no')arr=arr.filter(t=>shown(t).k==='no').sort((a,b)=>asc(b,a));
- else arr=arr.sort((a,b)=>asc(b,a));
+ else{// Alle: zuerst kommende Fahrten (nächste oben), danach vergangene (neueste oben)
+  const fut=arr.filter(t=>(t.date||'')>=td).sort(asc),past=arr.filter(t=>(t.date||'')<td).sort((a,b)=>asc(b,a));
+  arr=fut.concat(past);if(fut.length&&past.length)pastFrom=past[0];}
  const msg={up:'Keine anstehenden Fahrten.',done:'Noch keine gefahrenen Tickets.',no:'Keine ungenutzten Tickets – sehr gut.',all:'Kein Ticket passt.'};
  let html='';
  if(!loaded)html='';
  else if(!tickets.length)html=`<div class="empty"><h3>Noch keine Tickets</h3><p>Tippe auf <b>Neu</b>, um deine erste Fahrkarte einzutragen.</p></div>`;
  else if(!arr.length)html=`<div class="empty"><p>${q?'Kein Ticket passt zur Suche.':msg[filter]}</p></div>`;
- else{let last='';arr.forEach(t=>{const d=pd(t.date),g=d?d.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'';if(g!==last){html+=`<div class="gh">${esc(g)}</div>`;last=g}html+=item(t)})}
+ else{let last='';arr.forEach(t=>{if(t===pastFrom){html+=`<div class="gsep">Vergangene Fahrten</div>`;last=''}const d=pd(t.date),g=d?d.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'';if(g!==last){html+=`<div class="gh">${esc(g)}</div>`;last=g}html+=item(t)})}
  $('#list').innerHTML=html;
 }
 function setFilter(f){filter=f;document.querySelectorAll('#fSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===f));renderTickets()}
