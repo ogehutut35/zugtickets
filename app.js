@@ -494,8 +494,17 @@ function countdown(t,d,days){
  return'Heute';
 }
 // Kerben der Ticketkarte genau auf die gestrichelte Linie setzen
-function placeNotch(){const n=$('#next'),i=n.querySelector('.info');if(i&&n.offsetParent)n.style.setProperty('--notch',i.offsetTop+'px')}
-window.addEventListener('resize',placeNotch);
+// Bahnhofsnamen auf eine Zeile bringen: Schrift (für beide Seiten gleich) verkleinern, bis sie passt
+function fitRoute(box){
+ const rt=box&&box.querySelector('.rt');if(!rt||!rt.offsetParent)return;
+ const hs=[...rt.querySelectorAll('h2')];hs.forEach(h=>{h.style.fontSize='';h.style.whiteSpace='nowrap'});
+ let fs=parseFloat(getComputedStyle(hs[0]).fontSize);
+ const over=()=>hs.some(h=>h.scrollWidth>h.clientWidth+1);
+ while(over()&&fs>14){fs-=1;hs.forEach(h=>h.style.fontSize=fs+'px')}
+ if(over())hs.forEach(h=>{h.style.whiteSpace='';h.style.fontSize=''});// sehr lange Namen: normale Größe, dürfen umbrechen
+}
+function placeNotch(){const n=$('#next'),i=n.querySelector('.info');fitRoute(n);if(i&&n.offsetParent)n.style.setProperty('--notch',i.offsetTop+'px')}
+window.addEventListener('resize',()=>{placeNotch();fitRoute($('#detail .dhero'))});
 const tile=(cls,go,num,label,sub)=>`<button type="button" class="${cls}${num?'':' zero'}" data-go="${go}"><b>${num}</b><span>${label}</span><small>${sub?esc(sub):'&nbsp;'}</small></button>`;
 // Einklappbarer Hinweis (Noch nutzbar / Zu klären)
 const openBox={};
@@ -617,6 +626,7 @@ function renderDetail(){
   ${t.note?`<section class="dbox"><h3>Notiz</h3><p class="dnote">${esc(t.note)}</p></section>`:''}
   ${t.deleted?`<div class="stack dact"><button type="button" class="btn pri" data-drest>Ticket wiederherstellen</button><button type="button" class="btn danger" data-dkill>Endgültig löschen</button></div>`
    :`<div class="stack dact"><button type="button" class="btn pri" data-dedit>Ticket bearbeiten</button><button type="button" class="btn danger" data-ddel>Löschen</button></div>`}`;
+ fitRoute(el.querySelector('.dhero'));
  if(t.deleted){const left=trashLeft(t);el.insertAdjacentHTML('afterbegin',`<div class="dtrash"><b>Im Papierkorb</b><span>Wird in ${left} ${left===1?'Tag':'Tagen'} endgültig gelöscht. Hol es zurück, wenn du es noch brauchst.</span></div>`)}
 }
 // Ticket der Detailansicht – auch eines, das im Papierkorb liegt
