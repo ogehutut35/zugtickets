@@ -232,8 +232,7 @@ $('#mfaCancel').addEventListener('click',async()=>{
 });
 $('#mfaOff').addEventListener('click',async()=>{
  const b=$('#mfaOff');
- if(Date.now()-mfaOffArmed>4000){mfaOffArmed=Date.now();b.textContent='Wirklich ausschalten? Nochmal tippen';return}
- mfaOffArmed=0;
+ if(!await confirmDlg('Zwei-Faktor-Anmeldung ausschalten?','Danach reicht wieder dein Passwort zum Anmelden.','Ja, ausschalten'))return;
  const r=await sb.auth.mfa.unenroll({factorId:b.dataset.id});
  if(r.error){$('#mfaState').textContent='Fehler: '+r.error.message;return}
  try{await sb.auth.refreshSession()}catch(e){}
@@ -253,8 +252,7 @@ $('#loginFrm').addEventListener('submit',async e=>{
 let outArmed=0;
 $('#logout').addEventListener('click',async()=>{
  const b=$('#logout'),n=pending();
- if(Date.now()-outArmed>4000){outArmed=Date.now();b.textContent=n?'Achtung: '+n+' Änderungen nicht hochgeladen. Trotzdem abmelden?':'Wirklich abmelden? Nochmal tippen';return}
- outArmed=0;b.textContent='Abmelden';
+ if(!await confirmDlg('Wirklich abmelden?',(n?'Achtung: '+n+' Änderungen sind noch nicht hochgeladen und gehen verloren. ':'')+'Alle Daten werden von diesem Gerät gelöscht. Was online gespeichert ist, ist nach dem nächsten Anmelden wieder da.','Ja, abmelden'))return;
  Object.values(K).forEach(ls.del);tlxForget();setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
  try{await sb.auth.signOut({scope:'local'})}catch(e){}
  setUser(null);renderAll();
@@ -411,9 +409,9 @@ $('#vPrev').addEventListener('click',()=>{vIdx=(vIdx-1+vList.length)%vList.lengt
 $('#vNext').addEventListener('click',()=>{vIdx=(vIdx+1)%vList.length;showV()});
 document.addEventListener('keydown',e=>{if($('#viewer').hidden)return;if(e.key==='Escape')closeViewer();if(vList.length>1&&e.key==='ArrowLeft')$('#vPrev').click();if(vList.length>1&&e.key==='ArrowRight')$('#vNext').click()});
 $('#vSave').addEventListener('click',()=>{if(!vDoc)return;vDoc={...vDoc,title:$('#v-title').value.trim()||vDoc.file.name,note:$('#v-note').value.trim(),updated:Date.now()};docStore.save(vDoc);$('#vName').textContent=vDoc.title;toast('Dokument gespeichert.')});
-$('#vDel').addEventListener('click',()=>{
+$('#vDel').addEventListener('click',async()=>{
  if(!vDoc)return;
- if(Date.now()-vDelArmed>4000){vDelArmed=Date.now();$('#vDel').textContent='Wirklich löschen? Nochmal tippen';return}
+ if(!await confirmDlg('Dokument löschen?','„'+(vDoc.title||vDoc.file.name)+'“ wandert in den Papierkorb.','Ja, löschen'))return;
  const d=vDoc;closeViewer();toTrash('documents',[d]);
  toast('„'+(d.title||d.file.name)+'“ liegt jetzt im Papierkorb.',true);
 });
@@ -641,8 +639,8 @@ $('#detail').addEventListener('click',async e=>{
  const t=detailT();if(!t||!store)return;const b=e.target.closest('button');if(!b)return;
  if(b.dataset.drest!==undefined){restore('tickets',t);toast('Ticket '+t.from+' → '+t.to+' ist zurück.');renderDetail();route()}
  else if(b.dataset.dkill!==undefined){
-  if(Date.now()-killArmed>4000){killArmed=Date.now();b.textContent='Wirklich endgültig löschen? Nochmal tippen';return}
-  killArmed=0;hardDelete('tickets',t);toast('Endgültig gelöscht.');goTrash()}
+  if(!await confirmDlg('Ticket endgültig löschen?','„'+t.from+' → '+t.to+'“ wird samt Dateien endgültig gelöscht. Das lässt sich nicht rückgängig machen.','Ja, endgültig löschen'))return;
+  hardDelete('tickets',t);toast('Endgültig gelöscht.');goTrash()}
  else if(t.deleted&&b.dataset.df===undefined&&b.dataset.dshow===undefined&&!b.dataset.copy)return;
  else if(b.dataset.dedit!==undefined)edit(t);
  else if(b.dataset.dshow!==undefined)openViewer(t.files,0,null,t);
@@ -828,8 +826,6 @@ $('#imp').addEventListener('click',async()=>{
 let wipeArmed=0;
 $('#wipe').addEventListener('click',async()=>{
  const b=$('#wipe');
- if(Date.now()-wipeArmed>4000){wipeArmed=Date.now();b.textContent='Wirklich alle löschen? Nochmal tippen';return}
- wipeArmed=0;b.textContent='Alle löschen…';
  if(!tickets.length){toast('Es gibt keine Tickets zum Löschen.');return}
  if(!await confirmDlg('Alle Tickets löschen?','Alle '+tickets.length+' Tickets wandern in den Papierkorb. Dort werden sie nach '+TRASH_DAYS+' Tagen endgültig gelöscht.','Ja, alle löschen'))return;
  const all=tickets.slice();toTrash('tickets',all);toast(all.length+' Tickets liegen jetzt im Papierkorb.',true);
@@ -905,20 +901,18 @@ function renderTrash(){
   return `<div class="titem" data-tb="${tb}" data-id="${esc(x.id)}"><button type="button" class="topen" data-o aria-label="${tb==='documents'?'Dokument ansehen':'Ticket-Details ansehen'}"><span class="th">${th}</span><span class="fn"><b>${esc(name)}</b><small>${esc(what)} · noch ${left} ${left===1?'Tag':'Tage'}</small></span><span class="chev">›</span></button><button type="button" class="tbtn" data-r>Zurückholen</button><button type="button" class="tbtn tx" data-x aria-label="Endgültig löschen">✕</button></div>`;
  }).join('');
 }
-$('#trashList').addEventListener('click',e=>{
+$('#trashList').addEventListener('click',async e=>{
  const row=e.target.closest('.titem');if(!row)return;
  const tb=row.dataset.tb,x=(tb==='documents'?allD:allT).find(i=>i.id===row.dataset.id);if(!x)return;
  if(e.target.closest('[data-o]')){if(tb==='tickets')showTicket(x);else if(x.file)openViewer([x.file],0,null,null);return}
  if(e.target.closest('[data-r]')){restore(tb,x);toast((tb==='documents'?'Dokument':'Ticket')+' ist zurück.')}
  const b=e.target.closest('[data-x]');
- if(b){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Endgültig?';b.classList.add('arm');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕';b.classList.remove('arm')}},4000);return}
+ if(b){if(!await confirmDlg('Endgültig löschen?','„'+(tb==='documents'?(x.title||(x.file&&x.file.name)||'Dokument'):x.from+' → '+x.to)+'“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.','Ja, endgültig löschen'))return;
   hardDelete(tb,x);toast('Endgültig gelöscht.')}
 });
 let emptyArmed=0;
 $('#trashEmpty').addEventListener('click',async()=>{
  const b=$('#trashEmpty');
- if(Date.now()-emptyArmed>4000){emptyArmed=Date.now();b.textContent='Alles endgültig löschen? Nochmal tippen';return}
- emptyArmed=0;b.textContent='Papierkorb leeren';
  const n=trashItems().length;
  if(!await confirmDlg('Papierkorb endgültig leeren?',n+(n===1?' Eintrag wird':' Einträge werden')+' samt Dateien endgültig gelöscht. Das lässt sich nicht rückgängig machen.','Ja, endgültig löschen'))return;
  const items=trashItems();items.forEach(i=>hardDelete(i.tb,i.x));toast(items.length+' Einträge endgültig gelöscht.');
@@ -1207,8 +1201,8 @@ $('#tlxLive').addEventListener('click',async e=>{
   await tlxTravel({action:'checkout',toStation:to},'Ziel geändert: '+to+'.');return}
  if(e.target.closest('[data-tout]')){const j=tlxJourney(tlxSt);if(!j||!j.to)return;await tlxTravel({action:'checkout',toStation:j.to,force:true},'Ausgecheckt.');return}
  const u=e.target.closest('[data-tundo]');
- if(u){if(Date.now()-undoArmed>4000){undoArmed=Date.now();u.textContent='Wirklich rückgängig? Nochmal tippen';return}
-  undoArmed=0;await tlxTravel({action:'undo'},'Check-in rückgängig gemacht.');return}
+ if(u){if(!await confirmDlg('Check-in rückgängig machen?','Die Fahrt wird bei Travelynx gelöscht, als hättest du nie eingecheckt.','Ja, rückgängig'))return;
+  await tlxTravel({action:'undo'},'Check-in rückgängig gemacht.');return}
 });
 function renderTlxTrav(){
  const on=!!tlxTrav;$('#tlxTravOff').hidden=on;$('#tlxTravOn').hidden=!on;
@@ -1221,8 +1215,8 @@ $('#tlxTravSave').addEventListener('click',()=>{
  tlxTrav=v;ls.set('zt.tlxTravel',v);$('#tlxTravTok').value='';renderTlxTrav();renderTlxView();toast('Travel-Token gespeichert.');
 });
 let travDelArmed=0;
-$('#tlxTravDel').addEventListener('click',()=>{const b=$('#tlxTravDel');if(Date.now()-travDelArmed>4000){travDelArmed=Date.now();b.textContent='Wirklich entfernen?';return}
- b.textContent='Travel-Token entfernen';tlxTrav='';ls.del('zt.tlxTravel');renderTlxTrav();renderTlxView();toast('Travel-Token entfernt.')});
+$('#tlxTravDel').addEventListener('click',async()=>{if(!await confirmDlg('Travel-Token entfernen?','Danach kannst du nicht mehr aus der App einchecken, bis du ihn neu einträgst.','Ja, entfernen'))return;
+tlxTrav='';ls.del('zt.tlxTravel');renderTlxTrav();renderTlxView();toast('Travel-Token entfernt.')});
 renderTlxTrav();
 $('#tlxHint').addEventListener('click',e=>{if(e.target.closest('[data-go-tlx]'))go('travelynx')});
 setInterval(()=>{if(!document.hidden&&$('#v-travelynx').classList.contains('on')&&!$('#tlxLive').contains(document.activeElement)&&!$('#tlxLive details[open]'))renderTlxView()},30000);
@@ -1260,9 +1254,9 @@ $('#tlxSave').addEventListener('click',()=>{
 });
 $('#tlxNow').addEventListener('click',()=>tlxFetch(true));
 let tlxDelArmed=0;
-$('#tlxDel').addEventListener('click',()=>{
- const b=$('#tlxDel');if(Date.now()-tlxDelArmed>4000){tlxDelArmed=Date.now();b.textContent='Wirklich trennen?';return}
- b.textContent='Trennen';tlxForget();toast('Travelynx getrennt.');
+$('#tlxDel').addEventListener('click',async()=>{
+ if(!await confirmDlg('Travelynx trennen?','Beide Tokens und die gemerkten Fahrten werden von diesem Gerät gelöscht. Deine Tickets bleiben unverändert.','Ja, trennen'))return;
+ tlxForget();toast('Travelynx getrennt.');
 });
 function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];tlxTrav='';['zt.tlx','zt.tlxLog','zt.tlxDone','zt.tlxTravel'].forEach(ls.del);renderTlxTrav();renderTlxBox();renderTickets();renderTlxView()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-tlxAt>60000)tlxFetch()});
