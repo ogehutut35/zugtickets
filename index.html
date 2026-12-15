@@ -556,7 +556,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 :root[data-accent=green]{--red:#16a34a;--redink:light-dark(#15803d,#5fd68f);--acc-hi:#22c55e;--acc-lo:#15803d}
 :root[data-accent=violet]{--red:#7c3aed;--redink:light-dark(#6d28d9,#c4a1ff);--acc-hi:#8b5cf6;--acc-lo:#6d28d9}
 :root[data-accent=teal]{--red:#0d9488;--redink:light-dark(#0f766e,#5eead4);--acc-hi:#14b8a6;--acc-lo:#0f766e}
-.accl{margin:14px 0 8px;font-size:14px;font-weight:600;color:var(--mut)}
+.acctog{display:flex;align-items:center;gap:6px;width:100%;margin-top:10px;padding:8px 2px;border:0;background:none;color:var(--mut);font:600 14px "Plus Jakarta Sans",sans-serif;cursor:pointer;text-align:left}
+.acctog span{color:var(--ink)}
+.acctog i{font-style:normal;font-size:18px;margin-left:auto;transition:transform .2s}
+.acctog[aria-expanded=true] i{transform:rotate(90deg)}
+#accSeg{margin-top:4px;animation:fin .2s ease-out}
 .accs{display:flex;flex-wrap:wrap;gap:8px}
 .accs button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 8px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 14px "Plus Jakarta Sans",sans-serif;cursor:pointer}
 .accs i{width:24px;height:24px;border-radius:50%;flex:none}
@@ -776,8 +780,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <button type="button" data-th="light" aria-pressed="false">Hell</button>
      <button type="button" data-th="dark" aria-pressed="false">Dunkel</button>
     </div>
-    <p class="accl">Akzentfarbe</p>
-    <div class="accs" id="accSeg" role="group" aria-label="Akzentfarbe">
+    <button type="button" class="acctog" id="accTog" aria-expanded="false" aria-controls="accSeg">Akzentfarbe: <span id="accName">Rot</span><i>›</i></button>
+    <div class="accs" id="accSeg" role="group" aria-label="Akzentfarbe" hidden>
      <button type="button" data-acc="red" aria-pressed="true"><i></i>Rot</button>
      <button type="button" data-acc="blue" aria-pressed="false"><i></i>Blau</button>
      <button type="button" data-acc="green" aria-pressed="false"><i></i>Grün</button>
@@ -873,6 +877,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>

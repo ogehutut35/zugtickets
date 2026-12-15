@@ -908,7 +908,9 @@ function applyAccent(a){
  if(a&&a!=='red')document.documentElement.dataset.accent=a;else delete document.documentElement.dataset.accent;
  try{if(a&&a!=='red')localStorage.setItem('zt.accent',a);else localStorage.removeItem('zt.accent')}catch(e){}
  document.querySelectorAll('#accSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acc===(a||'red')));
+ const cur=document.querySelector('#accSeg [aria-pressed=true]');$('#accName').textContent=cur?cur.textContent.trim():'Rot';
 }
+$('#accTog').addEventListener('click',()=>{const o=$('#accSeg').hidden;$('#accSeg').hidden=!o;$('#accTog').setAttribute('aria-expanded',o)});
 document.querySelectorAll('#accSeg button').forEach(b=>b.addEventListener('click',()=>applyAccent(b.dataset.acc)));
 applyAccent(document.documentElement.dataset.accent||'red');
 
