@@ -18,6 +18,7 @@ und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Tick
 | `supabase-2fa.sql` | Optional: erzwingt die Zwei-Faktor-Anmeldung auf dem Server. Nur ausführen, wenn du 2FA nutzt (dann in `app.js` `MFA_AN` auf `true` setzen). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
 | `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
+| `supabase/functions/travelynx/index.ts` | Optional: Vermittler (Supabase Edge Function) zum Ein- und Auschecken bei Travelynx aus der App |
 | `vendor/` | Supabase-Bibliothek (Version 2.120.0) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
 ## Einrichten
@@ -37,3 +38,17 @@ Ohne Eintrag in `config.js` speichert die App nur auf dem jeweiligen Gerät.
 Netlify-Adresse öffnen, dann
 - **Android (Chrome):** Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“
 - **iPhone (Safari):** Teilen → „Zum Home-Bildschirm“
+
+## Optional: Bei Travelynx aus der App einchecken
+
+Travelynx erlaubt das Ein- und Auschecken nicht direkt aus dem Browser. Deshalb läuft es über einen kleinen
+Vermittler in deinem Supabase-Projekt. Er prüft, dass du angemeldet bist, spricht nur mit travelynx.de,
+kann nur einchecken, Ziel ändern/auschecken und rückgängig machen und speichert nichts.
+
+1. Supabase-Dashboard → **Edge Functions** → neue Funktion anlegen („Via Editor“).
+2. Name: `travelynx` (genau so). Den Inhalt von `supabase/functions/travelynx/index.ts` einfügen → **Deploy**.
+3. In den Einstellungen der Funktion **„Verify JWT“ / „Enforce JWT verification“ ausschalten**
+   (die Funktion prüft die Anmeldung selbst; sonst scheitert die Rückfrage des Browsers).
+4. Bei travelynx.de → Konto → API einen **Travel-Token** erzeugen und in der App unter Travelynx → „Einchecken aus der App“ speichern.
+
+Läuft die App unter einer anderen Adresse als `https://ogehutut35.github.io`, diese oben in `ALLOWED_ORIGINS` ergänzen.

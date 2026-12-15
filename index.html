@@ -682,6 +682,21 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .tlxrow{display:flex;align-items:center;gap:12px;width:100%;border:0;text-align:left;font:inherit;color:var(--ink);background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh);cursor:pointer}
 .tlxrow .ft{flex:1;display:flex;flex-direction:column}.tlxrow small{color:var(--mut);font-size:13px}.tlxrow .chev{font-size:24px;color:var(--mut)}
 @media (min-width:900px){#v-travelynx{max-width:760px}}
+
+/* Travelynx: Einchecken */
+.tlxtrav{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.tlxtrav h4{margin:0 0 6px;font-size:16px}
+.cin{background:var(--card);border-radius:20px;padding:14px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh);margin-bottom:12px}
+.cin h3{font-size:16px;margin:0 0 4px}
+.cinb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:16px;background:var(--soft);padding:12px 14px;margin-top:8px;font:inherit;color:var(--ink);cursor:pointer}
+.cinb .ft{flex:1;display:flex;flex-direction:column;min-width:0}.cinb small{color:var(--mut);font-size:13px}
+.cinb .go{font-weight:700;color:var(--redink);white-space:nowrap}
+.cinb:disabled{cursor:default;opacity:.7}.cinb:disabled .go{color:var(--mut)}
+.cinm summary{cursor:pointer;margin-top:12px;font-weight:600;font-size:14px;color:var(--mut)}
+.cinm .fg{margin-top:10px}
+.tlxact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tlxact .full{grid-column:1/-1}
+.tlxto{display:flex;gap:8px;margin-top:8px}.tlxto input{flex:1 1 auto;min-width:0;width:auto}.tlxto .btn{flex:none;width:auto;padding:0 16px}
 </style>
 </head>
 <body>
@@ -829,6 +844,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
     <div id="tlxOn" hidden>
      <p id="tlxState"></p>
      <div class="row2b"><button class="btn" type="button" id="tlxNow">Jetzt abrufen</button><button class="btn danger" type="button" id="tlxDel">Trennen</button></div>
+     <div class="tlxtrav">
+      <h4>Einchecken aus der App</h4>
+      <div id="tlxTravOff">
+       <p class="hint2">Dafür brauchst du zusätzlich den <b>Travel-Token</b> (travelynx.de → Konto → API → „Travel“) und den Vermittler <b>„travelynx“</b> in deinem Supabase-Projekt. Der Token bleibt nur auf diesem Gerät und wird beim Einchecken nur durchgereicht.</p>
+       <label>Travel-Token<input id="tlxTravTok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1234-xxxxxxxx-xxxx-…"></label>
+       <button class="btn" type="button" id="tlxTravSave">Travel-Token speichern</button>
+      </div>
+      <div id="tlxTravOn" hidden>
+       <p class="hint2" id="tlxTravInfo">Travel-Token gespeichert. Oben kannst du jetzt direkt einchecken.</p>
+       <button class="btn danger" type="button" id="tlxTravDel">Travel-Token entfernen</button>
+      </div>
+     </div>
     </div>
     <p class="err" id="tlxErr"></p>
    </div>
@@ -949,6 +976,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

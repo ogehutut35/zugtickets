@@ -1039,7 +1039,7 @@ function tlxTicketFor(j){
 function tlxLiveHtml(){
  if(!tlxSt||!tlxSt.checkedIn){
   return`<div class="tlxidle"><span class="tlxlogo">T</span><div><b>Gerade nicht eingecheckt</b><small>Steig ein und checke bei Travelynx in deinen Zug ein – hier siehst du dann alles live.</small></div></div>
-   <a class="btn pri tlxgo" href="https://travelynx.de/" target="_blank" rel="noopener">Bei Travelynx einchecken ↗</a>`}
+   ${tlxTrav?cinHtml():`<a class="btn pri tlxgo" href="https://travelynx.de/" target="_blank" rel="noopener">Bei Travelynx einchecken ↗</a>`}`}
  const j=tlxJourney(tlxSt),now=Date.now(),t=tlxTicketFor(j);
  const dDep=j.dr&&j.dp?mins(j.dr-j.dp):0,dArr=j.ar&&j.ap?mins(j.ar-j.ap):0,arrAt=j.ar||j.ap;
  const cd=!j.to?'Ziel noch nicht gewählt':arrAt>now?'Ankunft in '+(mins(arrAt-now)<60?mins(arrAt-now)+' Min.':Math.floor(mins(arrAt-now)/60)+' Std. '+(mins(arrAt-now)%60)+' Min.'):'Angekommen';
@@ -1050,7 +1050,7 @@ function tlxLiveHtml(){
   <div class="rt"><h2>${esc(j.from)}</h2><div class="arrow"></div><h2 class="r">${esc(j.to||'?')}</h2></div>
   <div class="info"><span>ab ${tm(j.dr,j.dp,dDep)}</span>${j.to?`<span>an ${tm(j.ar,j.ap,dArr)}</span>`:''}${t&&t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}</div>
   ${t?(t.files&&t.files.length?`<button type="button" class="show" data-tshow="${esc(t.id)}">${CLIP}Ticket zeigen</button>`:`<button type="button" class="show" data-topen="${esc(t.id)}">Ticket öffnen</button>`):''}</div>
-  ${stops.length||j.to?`<section class="dbox"><h3>Nächste Halte</h3><ul class="stops">${stops.slice(0,6).map(x=>li(x.name,x.p,x.r)).join('')}${stops.length>6?`<li><span></span><span class="mut">… ${stops.length-6} weitere</span><span></span></li>`:''}${j.to?li(j.to,j.ap&&new Date(j.ap),j.ar&&new Date(j.ar),true):''}</ul></section>`:''}`;
+  ${stops.length||j.to?`<section class="dbox"><h3>Nächste Halte</h3><ul class="stops">${stops.slice(0,6).map(x=>li(x.name,x.p,x.r)).join('')}${stops.length>6?`<li><span></span><span class="mut">… ${stops.length-6} weitere</span><span></span></li>`:''}${j.to?li(j.to,j.ap&&new Date(j.ap),j.ar&&new Date(j.ar),true):''}</ul></section>`:''}${tlxActHtml(j)}`;
 }
 function tlxHistHtml(){
  const done=tlxLog.filter(j=>!j.inTrain&&j.to&&(j.ar||j.ap));
@@ -1075,8 +1075,90 @@ $('#tlxLive').addEventListener('click',e=>{
  const t=tickets.find(x=>x.id===(b.dataset.tshow||b.dataset.topen));if(!t)return;
  if(b.dataset.tshow)openViewer(t.files,0,null,t);else showTicket(t);
 });
+
+// ---- Einchecken aus der App (über den Supabase-Vermittler „travelynx“) ----
+let tlxTrav=ls.get('zt.tlxTravel','');
+const canTravel=()=>!!(tlxTrav&&sb&&user&&!user.offline);
+const parseTrain=x=>{const m=String(x||'').trim().match(/^([A-Za-zÄÖÜäöü]{1,6})\s*(\d{1,6})$/);return m?{type:m[1].toUpperCase(),no:m[2]}:null};
+function tlxErrDe(e){
+ e=String(e||'');
+ if(/Train not found/i.test(e))return'Travelynx findet diesen Zug gerade nicht am Startbahnhof. Einchecken klappt nur rund um die Abfahrt (etwa 40 Min. vorher bis 2 Std. danach) und mit der richtigen Zugnummer, z. B. „RE 10213“ statt „RE 2“.';
+ if(/Unknown fromStation/i.test(e))return'Travelynx kennt den Startbahnhof nicht. Prüfe die Schreibweise.';
+ if(/Unknown toStation/i.test(e))return'Travelynx kennt den Zielbahnhof nicht. Prüfe die Schreibweise.';
+ if(/Invalid token|Malformed token|Travel-Token/i.test(e))return'Der Travel-Token ist ungültig. Erzeuge bei Travelynx einen neuen und trag ihn hier ein.';
+ if(/^Checkin\/Checkout error/i.test(e))return'Eingecheckt – aber das Ziel konnte nicht gesetzt werden: '+e.replace(/^Checkin\/Checkout error:\s*/i,'');
+ if(/not checked in|nicht eingecheckt/i.test(e))return'Du bist bei Travelynx gerade nicht eingecheckt.';
+ return e||'Unbekannter Fehler.';
+}
+function applyTlxStatus(st){if(!st)return;tlxSt=st;tlxAt=Date.now();tlxErr='';tlxRemember(tlxJourney(st));renderTlxBox();renderTickets();renderTlxView()}
+let tlxActing=false;
+async function tlxTravel(body,okMsg){
+ if(tlxActing)return null;
+ if(!tlxTrav){toast('Speichere zuerst unten deinen Travel-Token.');return null}
+ if(!sb){toast('Dafür muss die App mit Supabase verbunden sein.');return null}
+ if(!user||user.offline||!navigator.onLine){toast('Dafür musst du online und angemeldet sein.');return null}
+ tlxActing=true;document.body.classList.add('tlxbusy');
+ try{
+  const {data,error}=await sb.functions.invoke('travelynx',{body:{...body,token:tlxTrav}});
+  if(error){let msg='';try{msg=(await error.context.json()).error}catch(e){}
+   if(!msg)msg=/FunctionsFetchError|FunctionsRelayError/.test(error.name)||/404|not found|Failed to send/i.test(error.message||'')?'Der Vermittler „travelynx“ bei Supabase antwortet nicht. Ist er eingerichtet?':error.message;
+   throw new Error(msg)}
+  if(!data||!data.success){if(data&&data.status)applyTlxStatus(data.status);throw new Error(tlxErrDe(data&&data.error))}
+  applyTlxStatus(data.status);toast(okMsg);return data;
+ }catch(e){toast(e.message||String(e));return null}
+ finally{tlxActing=false;document.body.classList.remove('tlxbusy')}
+}
+// Vorschläge zum Einchecken: Teilstrecken der heutigen Tickets
+function cinHtml(){
+ if(!tlxTrav)return'';
+ const td=today(),list=tickets.filter(t=>t.date===td&&stateOf(t)==='open').sort(asc);
+ const rows=list.flatMap(t=>legs(t).map((l,i)=>({t,l,i})));
+ return`<section class="cin"><h3>Einchecken</h3>${rows.length?'':'<p class="hint2">Heute steht kein Ticket an. Du kannst unten trotzdem jeden Zug eintragen.</p>'}
+  ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train);return`<button type="button" class="cinb" data-cin="${esc(t.id)}|${i}" ${tr?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(l.from)} → ${esc(l.to)}</b><small>${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${tr?'Einchecken':''}</span></button>`}).join('')}
+  <details class="cinm"><summary>Anderen Zug einchecken</summary><div class="fg">
+   <label class="full">Zug (Typ + Nummer)<input id="cinTrain" placeholder="z. B. ICE 845 oder RE 10213" autocomplete="off"></label>
+   <label>Ab<input id="cinFrom" list="dlSt" autocomplete="off"></label><label>Bis (optional)<input id="cinTo" list="dlSt" autocomplete="off"></label>
+   <button type="button" class="btn pri full" id="cinGo">Einchecken</button></div></details></section>`;
+}
+function tlxActHtml(j){
+ if(!tlxTrav)return'';
+ const arrived=j.to&&(j.ar||j.ap)&&Date.now()>(j.ar||j.ap);
+ return`<section class="dbox"><h3>Fahrt ändern</h3>
+  <div class="tlxto"><input id="tlxNewTo" list="dlSt" placeholder="Anderes Ziel, z. B. Duisburg Hbf" autocomplete="off"><button type="button" class="btn" data-tto>Ziel setzen</button></div>
+  <div class="tlxact">${arrived?`<button type="button" class="btn pri" data-tout>Jetzt auschecken</button>`:''}<button type="button" class="btn danger${arrived?'':' full'}" data-tundo>Check-in rückgängig</button></div>
+  <p class="hint2" style="margin:8px 0 0">Travelynx checkt dich nach der Ankunft auch von selbst aus.</p></section>`;
+}
+let undoArmed=0;
+$('#tlxLive').addEventListener('click',async e=>{
+ const c=e.target.closest('[data-cin]');
+ if(c){const[id,i]=c.dataset.cin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const l=legs(t)[+i],tr=parseTrain(l&&l.train);if(!tr)return;
+  await tlxTravel({action:'checkin',train:tr,fromStation:l.from,toStation:l.to},'Eingecheckt in '+l.train+'.');return}
+ if(e.target.closest('#cinGo')){const tr=parseTrain($('#cinTrain').value),from=$('#cinFrom').value.trim(),to=$('#cinTo').value.trim();
+  if(!tr){toast('Zug bitte als Typ und Nummer eingeben, z. B. „ICE 845“.');return}if(!from){toast('Bitte den Startbahnhof eintragen.');return}
+  await tlxTravel({action:'checkin',train:tr,fromStation:from,...(to?{toStation:to}:{})},'Eingecheckt in '+tr.type+' '+tr.no+'.');return}
+ if(e.target.closest('[data-tto]')){const to=$('#tlxNewTo').value.trim();if(!to){toast('Bitte ein Ziel eintragen.');return}
+  await tlxTravel({action:'checkout',toStation:to},'Ziel geändert: '+to+'.');return}
+ if(e.target.closest('[data-tout]')){const j=tlxJourney(tlxSt);if(!j||!j.to)return;await tlxTravel({action:'checkout',toStation:j.to,force:true},'Ausgecheckt.');return}
+ const u=e.target.closest('[data-tundo]');
+ if(u){if(Date.now()-undoArmed>4000){undoArmed=Date.now();u.textContent='Wirklich rückgängig? Nochmal tippen';return}
+  undoArmed=0;await tlxTravel({action:'undo'},'Check-in rückgängig gemacht.');return}
+});
+function renderTlxTrav(){
+ const on=!!tlxTrav;$('#tlxTravOff').hidden=on;$('#tlxTravOn').hidden=!on;
+ if(on)$('#tlxTravInfo').textContent=!sb?'Travel-Token gespeichert – zum Einchecken muss die App aber mit Supabase verbunden sein.':'Travel-Token gespeichert. Oben im Bereich kannst du jetzt direkt einchecken.';
+}
+$('#tlxTravSave').addEventListener('click',()=>{
+ const v=$('#tlxTravTok').value.trim();
+ if(!tlxOk(v)){toast('Das sieht nicht wie ein Travel-Token aus (Zahl-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).');return}
+ if(v===tlxTok){toast('Das ist dein Status-Token. Hier gehört der Travel-Token hin.');return}
+ tlxTrav=v;ls.set('zt.tlxTravel',v);$('#tlxTravTok').value='';renderTlxTrav();renderTlxView();toast('Travel-Token gespeichert.');
+});
+let travDelArmed=0;
+$('#tlxTravDel').addEventListener('click',()=>{const b=$('#tlxTravDel');if(Date.now()-travDelArmed>4000){travDelArmed=Date.now();b.textContent='Wirklich entfernen?';return}
+ b.textContent='Travel-Token entfernen';tlxTrav='';ls.del('zt.tlxTravel');renderTlxTrav();renderTlxView();toast('Travel-Token entfernt.')});
+renderTlxTrav();
 $('#tlxHint').addEventListener('click',e=>{if(e.target.closest('[data-go-tlx]'))go('travelynx')});
-setInterval(()=>{if(!document.hidden&&$('#v-travelynx').classList.contains('on'))renderTlxView()},30000);
+setInterval(()=>{if(!document.hidden&&$('#v-travelynx').classList.contains('on')&&!$('#tlxLive').contains(document.activeElement)&&!$('#tlxLive details[open]'))renderTlxView()},30000);
 $('#tlxs').addEventListener('click',e=>{
  const q=e.target.closest('.tlxq');if(!q||!store)return;
  const done=()=>{tlxDone.push(q.dataset.k);tlxDone=tlxDone.slice(-200);ls.set('zt.tlxDone',tlxDone)};
@@ -1115,7 +1197,7 @@ $('#tlxDel').addEventListener('click',()=>{
  const b=$('#tlxDel');if(Date.now()-tlxDelArmed>4000){tlxDelArmed=Date.now();b.textContent='Wirklich trennen?';return}
  b.textContent='Trennen';tlxForget();toast('Travelynx getrennt.');
 });
-function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];['zt.tlx','zt.tlxLog','zt.tlxDone'].forEach(ls.del);renderTlxBox();renderTickets();renderTlxView()}
+function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];tlxTrav='';['zt.tlx','zt.tlxLog','zt.tlxDone','zt.tlxTravel'].forEach(ls.del);renderTlxTrav();renderTlxBox();renderTickets();renderTlxView()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-tlxAt>60000)tlxFetch()});
 setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
 window.addEventListener('online',()=>tlxFetch());
