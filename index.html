@@ -705,6 +705,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .stsug button:hover,.stsug button.on{background:var(--soft)}
 .stsug small{font-size:12px;color:var(--mut);font-weight:600;flex:none}
 .sth{font-size:12px;font-weight:700;color:var(--mut);padding:6px 12px 2px;text-transform:uppercase;letter-spacing:.04em}
+
+/* Versteckte Bereiche unter Mehr */
+details.hid summary{list-style:none}details.hid summary::-webkit-details-marker{display:none}
+details.hid[open] summary i{transform:rotate(90deg)}
+details.hid .btn{margin-top:6px}
+.hidbox summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}
+.hidbox summary::-webkit-details-marker{display:none}
+.hidbox summary h3{margin:0}
+.hidbox summary i{font-style:normal;font-size:22px;color:var(--mut);transition:transform .2s}
+.hidbox[open] summary i{transform:rotate(90deg)}
+.hidbox[open] summary{margin-bottom:10px}
+/* Bestätigungsdialog */
+.dlg{position:fixed;inset:0;z-index:80;background:rgba(10,12,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;animation:vfade .15s ease-out}
+.dlgc{background:var(--card);color:var(--ink);border-radius:22px;padding:20px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.dlgc h3{font-size:19px;margin-bottom:8px}
+.dlgc p{margin:0 0 16px;color:var(--mut);font-size:15px}
+.dlgok{background:#d92128;border-color:#d92128;color:#fff}
 </style>
 </head>
 <body>
@@ -878,7 +895,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <p><b>Offline-Kopie auf diesem Gerät:</b> <span id="persistState">wird geprüft…</span></p>
      <button class="btn" type="button" id="persistBtn" hidden>Dauerhaft speichern</button>
     </div>
-    <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
+    <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><details class="hid"><summary class="acctog">Konto-Optionen<i>›</i></summary><button class="btn" type="button" id="logout">Abmelden</button></details></div>
    </div>
    <div class="box">
     <h3>Darstellung</h3>
@@ -921,19 +938,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
     </div>
     <button class="btn danger" type="button" id="mfaOff" hidden>Zwei-Faktor-Anmeldung ausschalten</button>
    </div>
-   <div class="box">
-    <h3>Daten sichern</h3>
+   <details class="box hidbox">
+    <summary><h3>Daten sichern</h3><i>›</i></summary>
     <p>Kopiert alle Tickets als Text. Füge ihn z. B. in eine Notiz oder Mail ein.</p>
     <button class="btn" type="button" id="exp">Alle Tickets kopieren</button>
     <p class="err" id="expMsg" style="color:var(--mut)"></p>
-   </div>
-   <div class="box">
-    <h3>Daten wiederherstellen</h3>
+   </details>
+   <details class="box hidbox">
+    <summary><h3>Daten wiederherstellen</h3><i>›</i></summary>
     <p>Kopierten Text hier einfügen. Vorhandene Tickets bleiben erhalten.</p>
     <textarea id="impTxt" aria-label="Importtext"></textarea>
     <div class="stack"><button class="btn" type="button" id="imp">Importieren</button></div>
     <p class="err" id="impMsg"></p>
-   </div>
+   </details>
    <div class="box">
     <h3 id="trashTitle">Papierkorb</h3>
     <div id="trashList"></div>
@@ -948,6 +965,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   </section>
  </main>
 
+ <div class="dlg" id="dlg" hidden role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgX">
+  <div class="dlgc"><h3 id="dlgT"></h3><p id="dlgX"></p>
+   <div class="stack"><button type="button" class="btn dlgok" id="dlgOk"></button><button type="button" class="btn" id="dlgNo">Abbrechen</button></div></div>
+ </div>
  <div class="viewer" id="viewer" hidden role="dialog" aria-label="Datei ansehen">
   <div class="vbar"><b id="vName"></b><span id="vCount"></span><button type="button" class="vbtn" id="vClose">Schließen</button></div>
   <div class="vinfo" id="vInfo" hidden>
@@ -985,6 +1006,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>

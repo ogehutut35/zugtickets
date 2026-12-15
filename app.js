@@ -826,12 +826,25 @@ $('#imp').addEventListener('click',async()=>{
  m.style.color='var(--ok)';m.textContent=ok.length+' Tickets importiert.';$('#impTxt').value='';
 });
 let wipeArmed=0;
-$('#wipe').addEventListener('click',()=>{
+$('#wipe').addEventListener('click',async()=>{
  const b=$('#wipe');
  if(Date.now()-wipeArmed>4000){wipeArmed=Date.now();b.textContent='Wirklich alle löschen? Nochmal tippen';return}
  wipeArmed=0;b.textContent='Alle löschen…';
+ if(!tickets.length){toast('Es gibt keine Tickets zum Löschen.');return}
+ if(!await confirmDlg('Alle Tickets löschen?','Alle '+tickets.length+' Tickets wandern in den Papierkorb. Dort werden sie nach '+TRASH_DAYS+' Tagen endgültig gelöscht.','Ja, alle löschen'))return;
  const all=tickets.slice();toTrash('tickets',all);toast(all.length+' Tickets liegen jetzt im Papierkorb.',true);
 });
+
+/* ---------- Bestätigungsdialog (zweite Sicherheitsabfrage) ---------- */
+function confirmDlg(title,text,ok){
+ return new Promise(res=>{
+  const d=$('#dlg');$('#dlgT').textContent=title;$('#dlgX').textContent=text;$('#dlgOk').textContent=ok;d.hidden=false;$('#dlgNo').focus();
+  const done=v=>{d.hidden=true;d.onclick=null;document.removeEventListener('keydown',key,true);res(v)};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();done(false)}};
+  document.addEventListener('keydown',key,true);
+  d.onclick=e=>{if(e.target===d||e.target.id==='dlgNo')done(false);else if(e.target.id==='dlgOk')done(true)};
+ });
+}
 
 /* ---------- Toast ---------- */
 let tt;
@@ -902,9 +915,12 @@ $('#trashList').addEventListener('click',e=>{
   hardDelete(tb,x);toast('Endgültig gelöscht.')}
 });
 let emptyArmed=0;
-$('#trashEmpty').addEventListener('click',()=>{
+$('#trashEmpty').addEventListener('click',async()=>{
  const b=$('#trashEmpty');
  if(Date.now()-emptyArmed>4000){emptyArmed=Date.now();b.textContent='Alles endgültig löschen? Nochmal tippen';return}
+ emptyArmed=0;b.textContent='Papierkorb leeren';
+ const n=trashItems().length;
+ if(!await confirmDlg('Papierkorb endgültig leeren?',n+(n===1?' Eintrag wird':' Einträge werden')+' samt Dateien endgültig gelöscht. Das lässt sich nicht rückgängig machen.','Ja, endgültig löschen'))return;
  const items=trashItems();items.forEach(i=>hardDelete(i.tb,i.x));toast(items.length+' Einträge endgültig gelöscht.');
 });
 
