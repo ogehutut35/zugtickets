@@ -419,16 +419,16 @@ $('#vDel').addEventListener('click',()=>{
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS={ticket:'Ticket',tickets:'Tickets',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
+const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
 function route(){
  let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}if(!VIEWS[v])v='tickets';
  if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v==='dokumente'?'einstellungen':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
- $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':'Abbrechen';
+ $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'?'‹ Mehr':'Abbrechen';if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
  if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;
@@ -437,6 +437,7 @@ function route(){
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
 $('#tbBtn').addEventListener('click',()=>{
+ if(location.hash==='#dokumente')return go('einstellungen');
  if(!editing&&location.hash.startsWith('#t/')){const t=detailT();if(t&&t.deleted)return goTrash()}
  const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
 function goTrash(){go('einstellungen');setTimeout(()=>$('#trashTitle').scrollIntoView({block:'start'}),50)}
@@ -547,7 +548,9 @@ function renderTickets(){
  // Zu klären
  const keep=tickets.filter(keepable).filter(t=>(keepDays(t)??0)>=0).sort((a,b)=>(a.keepUntil||'9').localeCompare(b.keepUntil||'9'));
  $('#keep').innerHTML=keep.length?fold('keep','s-ok',keep.length+(keep.length===1?' Ticket':' Tickets')+' noch nutzbar','für eine andere Fahrt'+(keep[0].keepUntil?' · bis '+fmtD(keep[0].keepUntil):''),`<p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}`):'';
- $('#tlxs').innerHTML=typeof tlxHtml==='function'?tlxHtml():'';
+ {const n=typeof tlxMatches==='function'&&tlxTok?tlxMatches().length:0;
+  $('#tlxHint').innerHTML=n?`<button type="button" class="tlxrow" data-go-tlx><span class="tlxlogo">T</span><span class="ft"><b>Travelynx: ${n===1?'1 Fahrt':n+' Fahrten'} zum Übernehmen</b><small>Echte Ankunft und Verspätung eintragen</small></span><span class="chev">›</span></button>`:'';
+  $('#tlxBadge').hidden=!n;$('#tlxBadge').textContent=n;}
  $('#ask').innerHTML=ask.length?fold('ask','s-ask',ask.length+(ask.length===1?' Fahrt':' Fahrten')+' zu klären','Bist du gefahren? Status eintragen',`<p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
    <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}`):'';
@@ -840,6 +843,7 @@ $('#undo').addEventListener('click',()=>{
 
 /* ---------- Dokumente ---------- */
 function renderDocs(){
+ $('#docCount').textContent=docs.length?docs.length+(docs.length===1?' Dokument':' Dokumente')+' · BahnCard, Rechnungen und mehr':'BahnCard, Rechnungen und andere Dateien';
  const q=$('#dq').value.trim().toLowerCase(),el=$('#docList');
  if(!loaded){el.innerHTML='';return}
  const arr=docs.filter(d=>!q||[d.title,d.note,d.file&&d.file.name].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
@@ -936,7 +940,7 @@ function renderStations(){renderPeople();
  const n={};allT.forEach(t=>[t.from,t.to,...viaList(t).map(v=>v.st)].forEach(x=>{x=(x||'').trim();if(x)n[x]=(n[x]||0)+1}));
  $('#dlSt').innerHTML=Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'de')).map(x=>`<option value="${esc(x)}">`).join('');
 }
-function renderAll(){renderTickets();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
+function renderAll(){renderTickets();if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
 /* ---------- Dauerhafter Speicher ----------
  Bittet den Browser, die Offline-Kopie (Tickets, Dateien) nicht von selbst zu löschen, wenn der Gerätespeicher knapp wird. */
 const canPersist=!!(navigator.storage&&navigator.storage.persist&&navigator.storage.persisted);
@@ -985,7 +989,7 @@ function tlxJourney(st){
 function tlxRemember(j){
  if(!j)return;const i=tlxLog.findIndex(x=>x.key===j.key);
  if(i>=0)tlxLog[i]={...tlxLog[i],...j};else tlxLog.unshift(j);
- tlxLog=tlxLog.slice(0,40);ls.set('zt.tlxLog',tlxLog);
+ tlxLog=tlxLog.slice(0,200);ls.set('zt.tlxLog',tlxLog);
 }
 async function tlxFetch(manual){
  if(!tlxTok||tlxBusy)return;if(!navigator.onLine){if(manual)toast('Du bist offline.');return}
@@ -998,7 +1002,7 @@ async function tlxFetch(manual){
  }catch(e){tlxErr='Travelynx ist gerade nicht erreichbar.'}
  tlxBusy=false;
  if(manual)toast(tlxErr||'Travelynx aktualisiert.');
- renderTlxBox();renderTickets();
+ renderTlxBox();renderTickets();renderTlxView();
 }
 // Vorschläge: abgeschlossene Fahrt, deren Ziel zu einem Ticket an diesem Tag passt
 function tlxMatches(){
@@ -1010,7 +1014,8 @@ function tlxMatches(){
   if(!t)continue;const st=stateOf(t);
   if(st==='unused'||(st==='scanned'&&t.actArr))continue;
   const act=hmOf(new Date(j.ar||j.ap)),plan=t.arr||(j.ap?hmOf(new Date(j.ap)):'');
-  let d=plan?spanMin(plan,act):0;if(d==null||d>720)d=0;
+  const tl=j.ar&&j.ap?Math.max(0,mins(j.ar-j.ap)):0; // Verspätung laut Travelynx
+  let d=plan?spanMin(plan,act):tl;if(d==null||d>720)d=tl;
   out.push({j,t,act,plan,d});
  }
  return out;
@@ -1023,14 +1028,63 @@ function tlxHtml(){
   <span class="tlxhint">${stateOf(t)==='scanned'?'Ankunft und Verspätung übernehmen?':'Als „Gefahren“ markieren und Ankunft übernehmen?'}</span>
   <div class="row"><button type="button" class="btn pri" data-tok>Übernehmen</button><button type="button" class="btn" data-tno>Ignorieren</button></div></div>`).join('')}</section>`;
 }
+
+// ---- Bereich „Travelynx“ ----
+const mins=ms=>Math.round(ms/6e4);
+const delTxt=d=>d>0?'+'+d:d<0?String(d):'pünktlich';
+function tlxTicketFor(j){
+ if(!j||!j.dp)return null;const day=ymdOf(new Date(j.dp));
+ return tickets.find(t=>t.date===day&&(sameSt(t.from,j.from)||sameSt(t.to,j.to)||viaList(t).some(v=>sameSt(v.st,j.from)||sameSt(v.st,j.to))))||null;
+}
+function tlxLiveHtml(){
+ if(!tlxSt||!tlxSt.checkedIn){
+  return`<div class="tlxidle"><span class="tlxlogo">T</span><div><b>Gerade nicht eingecheckt</b><small>Steig ein und checke bei Travelynx in deinen Zug ein – hier siehst du dann alles live.</small></div></div>
+   <a class="btn pri tlxgo" href="https://travelynx.de/" target="_blank" rel="noopener">Bei Travelynx einchecken ↗</a>`}
+ const j=tlxJourney(tlxSt),now=Date.now(),t=tlxTicketFor(j);
+ const dDep=j.dr&&j.dp?mins(j.dr-j.dp):0,dArr=j.ar&&j.ap?mins(j.ar-j.ap):0,arrAt=j.ar||j.ap;
+ const cd=!j.to?'Ziel noch nicht gewählt':arrAt>now?'Ankunft in '+(mins(arrAt-now)<60?mins(arrAt-now)+' Min.':Math.floor(mins(arrAt-now)/60)+' Std. '+(mins(arrAt-now)%60)+' Min.'):'Angekommen';
+ const tm=(real,plan,d)=>`<b>${esc(hmOf(new Date(real||plan)))}</b>${d?` <span class="${d>0?'late':'ok'}">${d>0?'+'+d:d}</span>`:''}`;
+ const stops=(tlxSt.intermediateStops||[]).map(x=>({name:x.name,p:tsD(x.scheduledArrival||x.scheduledDeparture),r:tsD(x.realArrival||x.realDeparture)})).filter(x=>x.name&&(x.r||x.p)&&+(x.r||x.p)>now-60000);
+ const li=(name,p,r,end)=>{const d=p&&r?mins(r-p):0;return`<li${end?' class="end"':''}><span class="tm">${esc(hmOf(r||p))}</span><span>${esc(name)}</span><span class="dl${d>0?' l':''}">${d?delTxt(d):''}</span></li>`};
+ return`<div class="next tlxcard"><span class="lab">Eingecheckt${j.train?' · '+esc(j.train):''}</span><div class="cd">${esc(cd)}</div>
+  <div class="rt"><h2>${esc(j.from)}</h2><div class="arrow"></div><h2 class="r">${esc(j.to||'?')}</h2></div>
+  <div class="info"><span>ab ${tm(j.dr,j.dp,dDep)}</span>${j.to?`<span>an ${tm(j.ar,j.ap,dArr)}</span>`:''}${t&&t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}</div>
+  ${t?(t.files&&t.files.length?`<button type="button" class="show" data-tshow="${esc(t.id)}">${CLIP}Ticket zeigen</button>`:`<button type="button" class="show" data-topen="${esc(t.id)}">Ticket öffnen</button>`):''}</div>
+  ${stops.length||j.to?`<section class="dbox"><h3>Nächste Halte</h3><ul class="stops">${stops.slice(0,6).map(x=>li(x.name,x.p,x.r)).join('')}${stops.length>6?`<li><span></span><span class="mut">… ${stops.length-6} weitere</span><span></span></li>`:''}${j.to?li(j.to,j.ap&&new Date(j.ap),j.ar&&new Date(j.ar),true):''}</ul></section>`:''}`;
+}
+function tlxHistHtml(){
+ const done=tlxLog.filter(j=>!j.inTrain&&j.to&&(j.ar||j.ap));
+ if(!done.length)return`<h3 class="tlxh">Deine Fahrten</h3><p class="hint2">Noch keine. Die App merkt sich ab jetzt jede Travelynx-Fahrt, die sie mitbekommt – öffne sie am besten kurz nach der Ankunft.</p>`;
+ const ds=done.map(j=>j.ar&&j.ap?mins(j.ar-j.ap):0),avg=Math.round(ds.reduce((a,b)=>a+Math.max(0,b),0)/ds.length);
+ const punct=Math.round(ds.filter(d=>d<6).length/ds.length*100),max=Math.max(...ds);
+ const ride=done.reduce((a,j)=>a+Math.max(0,(j.ar||j.ap)-(j.dr||j.dp||j.ap)),0),rh=Math.floor(ride/36e5),rm=Math.round(ride%36e5/6e4);
+ return`<h3 class="tlxh">Deine Fahrten (${done.length})</h3>
+  <div class="tlxstat"><div><b>${punct} %</b><span>pünktlich (unter 6 Min.)</span></div><div><b>${avg} Min.</b><span>Ø Verspätung</span></div><div><b>${max>0?'+'+max:'0'} Min.</b><span>längste Verspätung</span></div><div><b>${rh?rh+' Std. '+rm:rm} Min.</b><span>im Zug</span></div></div>
+  <div class="jl">${done.slice(0,30).map((j,i)=>{const d=ds[i],t=tlxTicketFor(j);const st=tlxDone.includes(j.key)?(t&&stateOf(t)==='scanned'?'übernommen':'ignoriert'):t?'Vorschlag offen':'kein passendes Ticket';
+   return`<div class="jrow"><b>${esc(j.from)} → ${esc(j.to)}</b><small>${esc(fmtD(ymdOf(new Date(j.dp||j.ap))))}${j.train?' · '+esc(j.train):''} · an ${esc(hmOf(new Date(j.ar||j.ap)))}</small><small class="jt">${esc(st)}</small><span class="jd ${d>=6?'l':'ok'}">${esc(d>0?'+'+d+' Min.':'pünktlich')}</span></div>`}).join('')}</div>`;
+}
+function renderTlxView(){
+ const on=!!tlxTok;
+ $('#tlxLive').innerHTML=on?tlxLiveHtml():'';
+ $('#tlxs').innerHTML=on?tlxHtml():'';
+ $('#tlxHist').innerHTML=on?tlxHistHtml():'';
+ if(on)fitRoute($('#tlxLive .tlxcard'));
+}
+$('#tlxLive').addEventListener('click',e=>{
+ const b=e.target.closest('[data-tshow],[data-topen]');if(!b)return;
+ const t=tickets.find(x=>x.id===(b.dataset.tshow||b.dataset.topen));if(!t)return;
+ if(b.dataset.tshow)openViewer(t.files,0,null,t);else showTicket(t);
+});
+$('#tlxHint').addEventListener('click',e=>{if(e.target.closest('[data-go-tlx]'))go('travelynx')});
+setInterval(()=>{if(!document.hidden&&$('#v-travelynx').classList.contains('on'))renderTlxView()},30000);
 $('#tlxs').addEventListener('click',e=>{
  const q=e.target.closest('.tlxq');if(!q||!store)return;
  const done=()=>{tlxDone.push(q.dataset.k);tlxDone=tlxDone.slice(-200);ls.set('zt.tlxDone',tlxDone)};
- if(e.target.closest('[data-tno]')){done();renderTickets();return}
+ if(e.target.closest('[data-tno]')){done();renderTickets();renderTlxView();return}
  if(!e.target.closest('[data-tok]'))return;
  const m=tlxMatches().find(x=>x.j.key===q.dataset.k);if(!m)return;
  store.save(withState({...m.t,actArr:m.act,arr:m.t.arr||m.plan,delay:m.d?String(m.d):''},'scanned'));
- done();toast(m.d?'Übernommen: '+m.d+' Min. Verspätung.':'Übernommen: pünktlich angekommen.');
+ done();renderTlxView();toast(m.d?'Übernommen: '+m.d+' Min. Verspätung.':'Übernommen: pünktlich angekommen.');
 });
 // Live-Zeile für die Karte „Nächste Fahrt“
 function tlxLive(nx){
@@ -1043,6 +1097,7 @@ function tlxLive(nx){
 // Einstellungen
 function renderTlxBox(){
  const on=!!tlxTok;$('#tlxOff').hidden=on;$('#tlxOn').hidden=!on;$('#tlxErr').textContent=tlxErr&&on?tlxErr:'';
+ $('#tlxBoxT').textContent=on?'Verbindung':'Travelynx verbinden';$('#tlxIntro').hidden=on;
  if(!on)return;
  const j=tlxSt&&tlxJourney(tlxSt);
  $('#tlxState').innerHTML=!tlxAt?'Verbunden. Noch nicht abgerufen.':
@@ -1060,7 +1115,7 @@ $('#tlxDel').addEventListener('click',()=>{
  const b=$('#tlxDel');if(Date.now()-tlxDelArmed>4000){tlxDelArmed=Date.now();b.textContent='Wirklich trennen?';return}
  b.textContent='Trennen';tlxForget();toast('Travelynx getrennt.');
 });
-function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];['zt.tlx','zt.tlxLog','zt.tlxDone'].forEach(ls.del);renderTlxBox();renderTickets()}
+function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];['zt.tlx','zt.tlxLog','zt.tlxDone'].forEach(ls.del);renderTlxBox();renderTickets();renderTlxView()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-tlxAt>60000)tlxFetch()});
 setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
 window.addEventListener('online',()=>tlxFetch());

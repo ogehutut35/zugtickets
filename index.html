@@ -647,7 +647,41 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 #tlxBox label{margin-bottom:8px}
 #tlxState small{color:var(--mut)}
 #tlxErr:empty{display:none}
+#tlxHist+#tlxBox{margin-top:16px}
 .row2b{display:flex;gap:8px}.row2b .btn{flex:1}
+
+/* Travelynx-Bereich */
+.mlink{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink)}
+.mli{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--soft);flex:none}
+.mli svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mlt{flex:1;display:flex;flex-direction:column;min-width:0}.mlt b{font-size:17px}.mlt small{color:var(--mut);font-size:14px}
+.mlink .chev{font-size:26px;color:var(--mut)}
+.tlxcard{-webkit-mask:none;mask:none;cursor:default}
+.tlxcard .info s{opacity:.6;margin-left:2px}
+.tlxcard .late{color:#ff8a8e;font-weight:700}.tlxcard .ok{color:#7ee2a8;font-weight:700}
+.tlxidle{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:22px;padding:18px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh);margin-bottom:12px}
+.tlxidle .tlxlogo{width:40px;height:40px;border-radius:12px;font-size:20px}
+.tlxidle div{display:flex;flex-direction:column}.tlxidle small{color:var(--mut);font-size:14px}
+.tlxgo{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin-bottom:16px}
+.stops{list-style:none;margin:0;padding:0}
+.stops li{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.stops li:first-child{border-top:0}
+.stops .tm{font-weight:700;font-variant-numeric:tabular-nums}
+.stops .dl{font-size:13px;font-weight:700;color:var(--c-ok)}.stops .dl.l{color:var(--c-no)}
+.stops li.end{font-weight:700}
+.tlxstat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tlxstat div{background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:0 1px 2px var(--sh)}
+.tlxstat b{display:block;font:800 22px "Plus Jakarta Sans",sans-serif}.tlxstat span{font-size:13px;color:var(--mut)}
+.jl{display:flex;flex-direction:column;gap:8px}
+.jrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;background:var(--card);border-radius:16px;padding:11px 14px;box-shadow:0 1px 2px var(--sh)}
+.jrow b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jrow small{grid-column:1;color:var(--mut);font-size:13px}
+.jrow .jd{grid-row:1/3;grid-column:2;align-self:center;text-align:right;font-weight:700;font-size:14px}
+.jrow .jd.l{color:var(--c-no)}.jrow .jd.ok{color:var(--c-ok)}
+.jrow .jt{font-size:12px;color:var(--mut);font-weight:600}
+.tlxh{margin:18px 4px 8px;font-size:17px}
+.tlxrow{display:flex;align-items:center;gap:12px;width:100%;border:0;text-align:left;font:inherit;color:var(--ink);background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px var(--sh),0 6px 18px var(--sh);cursor:pointer}
+.tlxrow .ft{flex:1;display:flex;flex-direction:column}.tlxrow small{color:var(--mut);font-size:13px}.tlxrow .chev{font-size:24px;color:var(--mut)}
+@media (min-width:900px){#v-travelynx{max-width:760px}}
 </style>
 </head>
 <body>
@@ -685,7 +719,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
    <div id="next" class="next none"><span class="lab">Lade deine Tickets…</span></div>
    <div class="mini" id="mini"></div>
    <div id="keep"></div>
-   <div id="tlxs"></div>
+   <div id="tlxHint"></div>
    <div id="ask"></div>
    <div class="seg" id="fSeg" role="group" aria-label="Filter">
     <button type="button" data-f="up" aria-pressed="true">Anstehend</button>
@@ -780,20 +814,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
   <!-- Ticket-Details -->
   <section class="view" id="v-ticket"><div id="detail"></div></section>
 
-  <section class="view" id="v-statistik"><div id="stats"></div></section>
-
-  <!-- Einstellungen -->
-  <section class="view" id="v-einstellungen">
-   <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
-    <div class="persist" id="persistBox" hidden>
-     <p><b>Offline-Kopie auf diesem Gerät:</b> <span id="persistState">wird geprüft…</span></p>
-     <button class="btn" type="button" id="persistBtn" hidden>Dauerhaft speichern</button>
-    </div>
-    <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
-   </div>
+  <section class="view" id="v-travelynx">
+   <div id="tlxLive"></div>
+   <div id="tlxs"></div>
+   <div id="tlxHist"></div>
    <div class="box" id="tlxBox">
-    <h3>Travelynx</h3>
-    <p class="hint2">Verbinde die App mit deinem Travelynx-Konto. Dann zeigt die Startseite, in welchem Zug du eingecheckt bist. Nach der Fahrt schlägt die App vor, die echte Ankunft und die Verspätung ins passende Ticket zu übernehmen.</p>
+    <h3 id="tlxBoxT">Travelynx verbinden</h3>
+    <p class="hint2" id="tlxIntro">Verbinde die App mit deinem Travelynx-Konto. Dann siehst du hier live, in welchem Zug du eingecheckt bist. Nach der Fahrt schlägt die App vor, die echte Ankunft und die Verspätung ins passende Ticket zu übernehmen.</p>
     <div id="tlxOff">
      <label>Status-Token<input id="tlxTok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1234-xxxxxxxx-xxxx-…"></label>
      <p class="hint2">So bekommst du ihn: travelynx.de → Konto → API → bei „Status“ einen Token erzeugen und hier einfügen. Er erlaubt nur das <b>Lesen</b> deines Status und bleibt nur auf diesem Gerät.</p>
@@ -804,6 +831,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
      <div class="row2b"><button class="btn" type="button" id="tlxNow">Jetzt abrufen</button><button class="btn danger" type="button" id="tlxDel">Trennen</button></div>
     </div>
     <p class="err" id="tlxErr"></p>
+   </div>
+  </section>
+  <section class="view" id="v-statistik"><div id="stats"></div></section>
+
+  <!-- Einstellungen -->
+  <section class="view" id="v-einstellungen">
+   <a class="box mlink" href="#dokumente"><span class="mli"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="mlt"><b>Dokumente</b><small id="docCount">BahnCard, Rechnungen und andere Dateien</small></span><span class="chev">›</span></a>
+   <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
+    <div class="persist" id="persistBox" hidden>
+     <p><b>Offline-Kopie auf diesem Gerät:</b> <span id="persistState">wird geprüft…</span></p>
+     <button class="btn" type="button" id="persistBtn" hidden>Dauerhaft speichern</button>
+    </div>
+    <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><button class="btn" type="button" id="logout">Abmelden</button></div>
    </div>
    <div class="box">
     <h3>Darstellung</h3>
@@ -900,7 +940,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
  <nav class="tabs" aria-label="Hauptnavigation">
   <a href="#tickets" data-v="tickets"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>Tickets<span class="badge" id="badge" hidden></span></a>
-  <a href="#dokumente" data-v="dokumente"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Dokumente</a>
+  <a href="#travelynx" data-v="travelynx"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12M9.5 13.5h.01M14.5 13.5h.01M9 17l-2.5 4M15 17l2.5 4"/></svg>Travelynx<span class="badge" id="tlxBadge" hidden></span></a>
   <a href="#neu" data-v="neu" class="plus"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>Neu</a>
   <a href="#statistik" data-v="statistik"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/></svg>Statistik</a>
   <a href="#einstellungen" data-v="einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Mehr</a>
@@ -909,6 +949,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
