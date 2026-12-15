@@ -426,8 +426,8 @@ function route(){
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?'tickets':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':VIEWS[v];
+ document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
  $('#tbBtn').hidden=v!=='neu'&&v!=='ticket';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':'Abbrechen';
  if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
@@ -436,7 +436,10 @@ function route(){
 }
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
-$('#tbBtn').addEventListener('click',()=>{const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
+$('#tbBtn').addEventListener('click',()=>{
+ if(!editing&&location.hash.startsWith('#t/')){const t=detailT();if(t&&t.deleted)return goTrash()}
+ const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
+function goTrash(){go('einstellungen');setTimeout(()=>$('#trashTitle').scrollIntoView({block:'start'}),50)}
 const showTicket=t=>go('t/'+encodeURIComponent(t.id));
 function edit(t){editing=t;fillForm(t);go('neu')}
 
@@ -556,7 +559,7 @@ $('#q').addEventListener('input',renderTickets);
 
 /* ---------- Ticket-Details ---------- */
 function renderDetail(){
- const t=tickets.find(x=>x.id===detailId),el=$('#detail');
+ const t=detailT(),el=$('#detail');
  if(!t){el.innerHTML=`<div class="empty"><h3>Ticket nicht gefunden</h3><p>Vielleicht wurde es gelöscht.</p></div>`;return}
  const d=pd(t.date),s=shown(t),st=stateOf(t),row=(k,v)=>v?`<div><dt>${k}</dt><dd>${v}</dd></div>`:'';
  const dur=t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'';
@@ -586,11 +589,22 @@ function renderDetail(){
   </dl></section>
   ${late}${ref}${files}
   ${t.note?`<section class="dbox"><h3>Notiz</h3><p class="dnote">${esc(t.note)}</p></section>`:''}
-  <div class="stack dact"><button type="button" class="btn pri" data-dedit>Ticket bearbeiten</button><button type="button" class="btn danger" data-ddel>Löschen</button></div>`;
+  ${t.deleted?`<div class="stack dact"><button type="button" class="btn pri" data-drest>Ticket wiederherstellen</button><button type="button" class="btn danger" data-dkill>Endgültig löschen</button></div>`
+   :`<div class="stack dact"><button type="button" class="btn pri" data-dedit>Ticket bearbeiten</button><button type="button" class="btn danger" data-ddel>Löschen</button></div>`}`;
+ if(t.deleted){const left=trashLeft(t);el.insertAdjacentHTML('afterbegin',`<div class="dtrash"><b>Im Papierkorb</b><span>Wird in ${left} ${left===1?'Tag':'Tagen'} endgültig gelöscht. Hol es zurück, wenn du es noch brauchst.</span></div>`)}
 }
+// Ticket der Detailansicht – auch eines, das im Papierkorb liegt
+const detailT=()=>allT.find(x=>x.id===detailId);
+const trashLeft=x=>Math.max(0,TRASH_DAYS-Math.floor((Date.now()-x.deleted)/864e5));
+let killArmed=0;
 $('#detail').addEventListener('click',async e=>{
- const t=tickets.find(x=>x.id===detailId);if(!t||!store)return;const b=e.target.closest('button');if(!b)return;
- if(b.dataset.dedit!==undefined)edit(t);
+ const t=detailT();if(!t||!store)return;const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.drest!==undefined){restore('tickets',t);toast('Ticket '+t.from+' → '+t.to+' ist zurück.');renderDetail();route()}
+ else if(b.dataset.dkill!==undefined){
+  if(Date.now()-killArmed>4000){killArmed=Date.now();b.textContent='Wirklich endgültig löschen? Nochmal tippen';return}
+  killArmed=0;hardDelete('tickets',t);toast('Endgültig gelöscht.');goTrash()}
+ else if(t.deleted&&b.dataset.df===undefined&&b.dataset.dshow===undefined&&!b.dataset.copy)return;
+ else if(b.dataset.dedit!==undefined)edit(t);
  else if(b.dataset.dshow!==undefined)openViewer(t.files,0,null,t);
  else if(b.dataset.df!==undefined)openViewer(t.files,+b.dataset.df,null,t);
  else if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('Buchungsnummer kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}}
@@ -834,12 +848,13 @@ function renderTrash(){
   const name=tb==='documents'?(x.title||(x.file&&x.file.name)||'Dokument'):x.from+' → '+x.to;
   const what=tb==='documents'?'Dokument':'Ticket '+(pd(x.date)?pd(x.date).toLocaleDateString('de-DE'):'');
   const th=tb==='documents'&&x.file?thumbHtml(x.file):'<span class="ftag">'+(tb==='documents'?'DOK':'TICKET')+'</span>';
-  return `<div class="titem" data-tb="${tb}" data-id="${esc(x.id)}"><span class="th">${th}</span><span class="fn"><b>${esc(name)}</b><small>${esc(what)} · noch ${left} ${left===1?'Tag':'Tage'}</small></span><button type="button" class="tbtn" data-r>Zurückholen</button><button type="button" class="tbtn tx" data-x aria-label="Endgültig löschen">✕</button></div>`;
+  return `<div class="titem" data-tb="${tb}" data-id="${esc(x.id)}"><button type="button" class="topen" data-o aria-label="${tb==='documents'?'Dokument ansehen':'Ticket-Details ansehen'}"><span class="th">${th}</span><span class="fn"><b>${esc(name)}</b><small>${esc(what)} · noch ${left} ${left===1?'Tag':'Tage'}</small></span><span class="chev">›</span></button><button type="button" class="tbtn" data-r>Zurückholen</button><button type="button" class="tbtn tx" data-x aria-label="Endgültig löschen">✕</button></div>`;
  }).join('');
 }
 $('#trashList').addEventListener('click',e=>{
  const row=e.target.closest('.titem');if(!row)return;
  const tb=row.dataset.tb,x=(tb==='documents'?allD:allT).find(i=>i.id===row.dataset.id);if(!x)return;
+ if(e.target.closest('[data-o]')){if(tb==='tickets')showTicket(x);else if(x.file)openViewer([x.file],0,null,null);return}
  if(e.target.closest('[data-r]')){restore(tb,x);toast((tb==='documents'?'Dokument':'Ticket')+' ist zurück.')}
  const b=e.target.closest('[data-x]');
  if(b){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Endgültig?';b.classList.add('arm');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕';b.classList.remove('arm')}},4000);return}
