@@ -878,7 +878,7 @@ function fillForm(t){
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
  $('#ferr').textContent='';$('#delBtn').hidden=!t;
  $('#saveBtn').textContent=t?'Änderungen speichern':'Ticket speichern';
- $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();formClean();
+ $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;showLegPick([],[],null);$('#pdfTxtBox').hidden=true;$('#pdfTxt').textContent='';pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();formClean();
 }
 $('#frm').addEventListener('submit',async e=>{
  e.preventDefault();if(!store)return;
@@ -890,7 +890,7 @@ $('#frm').addEventListener('submit',async e=>{
  const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st),who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];formClean();const wasEdit=!!editing;editing=null;
   const pr=!wasEdit&&pendingRet;pendingRet=null;
-  if(pr){go('neu');fillForm(null);applyTrip(pr.trip,pr.r,pr.price);try{const f=await addFile(pr.file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){}
+  if(pr){go('neu');fillForm(null);applyTrip(pr.trip,pr.r,pr.price);showLegPick(pr.legs,pr.sel,pr.r);try{const f=await addFile(pr.file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){}
    pdfMsg('Hinfahrt gespeichert. Jetzt die Rückfahrt prüfen und speichern (das PDF ist wieder angehängt).','ok');scrollTo(0,0);toast('Hinfahrt gespeichert – jetzt die Rückfahrt.');return}
   go(wasEdit?'t/'+encodeURIComponent(t.id):'tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
@@ -921,7 +921,8 @@ async function pdfLines(file){
  return out;
 }
 const TARIFE=['Super Sparpreis Young','Sparpreis Young','Super Sparpreis Europa','Sparpreis Europa','Super Sparpreis','Sparpreis','Flexpreis Plus','Flexpreis Europa','Flexpreis','Deutschland-Ticket'];
-const PRODRX=/\b(ICE|ECE|EC|IC|RJX|RJ|NJ|EN|IRE|RE|RB|FLX|TGV|EST|ES|WB|S)\s?(\d{1,6})\b/;
+const PRODRX=/\b(ICE|ECE|EC|IC|RJX|RJ|NJ|EN|IRE|MEX|RE|RB|FLX|TGV|EST|ES|WB|S|Bus|STR|U)\s?(\d{1,6})\b(?:\s*\((?:Zug-?Nr\.?\s*)?(\d{3,6})\))?/i;
+const FERN=/^(ICE|ECE|EC|IC|RJX|RJ|NJ|EN|FLX|TGV|EST|ES)$/i;
 const pad2=n=>String(n).padStart(2,'0');
 function parseTicket(lines){
  const txt=lines.join('\n'),r={legs:[],ret:[]};
@@ -931,16 +932,21 @@ function parseTicket(lines){
  const ymd=(d,m,y)=>{y=y?(String(y).length===2?2000+ +y:+y):(m<baseM-6?baseY+1:baseY);return y+'-'+pad2(m)+'-'+pad2(d)};
  r.full=full?ymd(+full[1],+full[2],full[3]):'';
  // Fahrplan-Zeilen: "Köln Hbf 16.12. ab 08:44 5 ICE 945 Wg. 7, Pl. 64"
- const ROW=/^(.*?)\s*\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\s+(ab|an)\s+(\d{1,2}):(\d{2})\b(.*)$/;
- let part='legs',cur=null,prev='';const seen=new Set();
+ // Das Datum steht nicht immer in jeder Zeile – dann gilt das letzte.
+ const ROW=/^(.*?)\s*(?:\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\s+)?\b(ab|an)\s+(\d{1,2}):(\d{2})\b(.*)$/i;
+ let part='legs',cur=null,prev='',lastDate=r.full;const seen=new Set();
  for(const l of lines){
   const m=l.match(ROW);
   if(!m){if(/\bHinfahrt\b/i.test(l)){part='legs';cur=null}else if(/\bRückfahrt\b/i.test(l)){part='ret';cur=null}prev=l;continue}
-  let st=m[1].replace(/^(Halt|Bahnhof)\s+/i,'').trim();if(!st)st=prev.trim();prev='';
-  const date=ymd(+m[2],+m[3],m[4]),time=pad2(m[6])+':'+m[7],rest=m[8]||'';
+  let st=m[1].replace(/^(Halt|Bahnhof)\s+/i,'').trim();if(!st)st=prev.trim();
+  if(!st||st.length>60||/[:€]/.test(st)||(!m[2]&&!/^[A-ZÄÖÜ]/.test(st))){prev=l;continue}
+  prev='';
+  if(m[2])lastDate=ymd(+m[2],+m[3],m[4]);
+  const date=lastDate,time=pad2(m[6])+':'+m[7],rest=m[8]||'';
   if(m[5].toLowerCase()==='ab'){
    const p=rest.match(PRODRX),s=rest.match(/(?:Wg\.?|Wagen)\s*(\d+)\s*,?\s*(?:Pl\.?|Platz|Plätze)\s*(\d+(?:\s*[,\-]\s*\d+)*)/i);
-   cur={from:st,date,dep:time,train:p?p[1]+' '+p[2]:'',seat:s?'Wg. '+s[1]+', Pl. '+s[2].replace(/\s+/g,''):''};
+   const typ=p?(/^(bus|str)$/i.test(p[1])?p[1][0].toUpperCase()+p[1].slice(1).toLowerCase():p[1].toUpperCase()):'';
+   cur={from:st,date,dep:time,train:p?typ+' '+(p[3]||p[2]):'',seat:s?'Wg. '+s[1]+', Pl. '+s[2].replace(/\s+/g,''):'',fern:!!p&&FERN.test(p[1])};
   }else if(cur){
    cur.to=st;cur.arr=time;const k=cur.from+'|'+cur.date+'|'+cur.dep;
    if(!seen.has(k)){seen.add(k);r[part].push(cur)}cur=null;
@@ -955,7 +961,17 @@ function parseTicket(lines){
  const pr=txt.match(/(?:Gesamtpreis|Gesamtbetrag|Summe)[^\d\n]{0,25}(\d{1,4}(?:\.\d{3})*,\d{2})/i)||txt.match(/\bPreis[^\d\n]{0,25}(\d{1,4},\d{2})\s*€/i);r.price=pr?pr[1].replace(/\./g,''):'';
  const bk=txt.match(/Auftrags?(?:nummer|-?Nr\.?)?:?\s*(\d[\d ]{8,18}\d)\b/i)||txt.match(/Auftrag(?:snummer)?:?\s*([A-Z0-9]{6})\b/);r.book=bk?bk[1].replace(/\s+/g,''):'';
  if(!r.legs.length&&r.ret.length){r.legs=r.ret;r.ret=[]}
+ const rb=txt.match(/Rückfahrt:?\s*([^\n→]+?)\s*(?:→|->|➞|➔)\s*([^\n,]+)/i);
+ if(rb){r.rfrom=rb[1].trim();r.rto=rb[2].replace(/\s+mit\s.*$/i,'').trim()}
  return r;
+}
+// Welche Teilstrecken gehören zum Ticket? Steht oben „Hinfahrt: A → B“, nur die Teilstrecken von A bis B.
+// (Z. B. Regionalzug davor/danach, der mit dem Deutschlandticket o. ä. gefahren wird.)
+function pickLegs(legs,from,to){
+ const sel=legs.map(()=>true);if(legs.length<2||!from||!to)return sel;
+ const a=legs.findIndex(l=>sameSt(l.from,from));let z=-1;for(let i=legs.length-1;i>=0;i--)if(sameSt(legs[i].to,to)){z=i;break}
+ if(a<0||z<0||z<a)return sel;
+ return legs.map((l,i)=>i>=a&&i<=z);
 }
 // Fahrt (Liste von Teilstrecken) in Formularwerte umwandeln
 function tripOf(legs,r){
@@ -973,21 +989,40 @@ function applyTrip(trip,r,price){
  formVia=(trip.via||[]).map(v=>({...v}));renderVia();trainHint();
 }
 const halfPrice=p=>{const n=num(p);return n&&!Number.isNaN(n)?String((Math.round(n*50)/100).toFixed(2)).replace('.',','):''};
-let pendingRet=null;
+let pendingRet=null,legPick=null;
+function legLabel(l){return(l.train||'Zug ?')+' · '+l.from+' '+l.dep+' → '+l.to+' '+(l.arr||'')}
+function showLegPick(legs,sel,r){
+ const box=$('#pdfLegs');legPick=legs.length>1?{legs,sel,r}:null;
+ if(!legPick){box.hidden=true;box.innerHTML='';return}
+ box.hidden=false;
+ box.innerHTML='<p class="pdflh">Teilstrecken im PDF – Haken nur bei denen, für die dieses Ticket gilt:</p>'+legs.map((l,i)=>`<label class="pdfleg"><input type="checkbox" data-leg="${i}"${sel[i]?' checked':''}><span>${esc(legLabel(l))}${l.fern?'':' <small>Regional</small>'}</span></label>`).join('');
+}
+function applyLegPick(){
+ if(!legPick)return;const L=legPick.legs.filter((l,i)=>legPick.sel[i]);
+ if(!L.length){pdfMsg('Mindestens eine Teilstrecke muss angehakt sein.','warn');return}
+ const t=tripOf(L,legPick.r);for(const k of ['from','to','date','time','arr','train','seat'])$('#f-'+k).value=t[k]||'';
+ formVia=t.via.map(v=>({...v}));renderVia();trainHint();
+}
+$('#pdfLegs').addEventListener('change',e=>{const c=e.target.closest('[data-leg]');if(!c||!legPick)return;legPick.sel[+c.dataset.leg]=c.checked;applyLegPick()});
 function pdfMsg(t,c){const m=$('#pdfMsg');m.textContent=t;m.className='pdfmsg'+(c?' '+c:'')}
 async function importPdf(file){
  if(!/pdf/i.test(file.type||'')&&!/\.pdf$/i.test(file.name||'')){pdfMsg('Das ist kein PDF. Bitte das Ticket als PDF auswählen.','warn');return}
  pdfMsg('PDF wird gelesen …');
  let r=null;
- try{r=parseTicket(await pdfLines(file))}catch(e){console.error(e)}
+ try{const lines=await pdfLines(file);r=parseTicket(lines);r.lines=lines}catch(e){console.error(e)}
  let f;try{f=await addFile(file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){pdfMsg(e.message||String(e),'warn');return}
- const out=r&&tripOf(r.legs,r),back=r&&r.ret.length?tripOf(r.ret,r):null;
+ if(r){const t=$('#pdfTxt');t.textContent=r.lines.join('\n');$('#pdfTxtBox').hidden=false}
+ const selO=r?pickLegs(r.legs,r.from,r.to):[],selR=r?pickLegs(r.ret,r.rfrom||r.to,r.rto||r.from):[];
+ const out=r&&tripOf(r.legs.filter((l,i)=>selO[i]),r),back=r&&r.ret.length?tripOf(r.ret.filter((l,i)=>selR[i]),r):null;
+ if(r)showLegPick(r.legs,selO,r);
  if(!out){pendingRet=null;pdfMsg('Das PDF ist angehängt, aber die Fahrt konnte nicht gelesen werden. Bitte die Felder selbst ausfüllen.','warn');return}
  applyTrip(out,r,back?halfPrice(r.price):r.price);
- pendingRet=back?{trip:back,r,price:halfPrice(r.price),file}:null;
+ pendingRet=back?{trip:back,r,price:halfPrice(r.price),file,legs:r.ret,sel:selR}:null;
+ const skipped=selO.filter(x=>!x).length;
  const miss=[['Datum',out.date],['Abfahrt',out.time],['Ankunft',out.arr],['Zug',out.train],['Preis',r.price],['Tarif',r.tarif],['Auftragsnummer',r.book]].filter(x=>!x[1]).map(x=>x[0]);
  const dup=r.book&&tickets.find(t=>t.book===r.book&&t.date===out.date&&t.from===out.from);
- let msg='Ticket gelesen: '+out.from+' → '+out.to+(out.via&&out.via.length?' ('+out.via.length+' Umstieg'+(out.via.length>1?'e':'')+')':'')+'. Bitte alles kurz prüfen.';
+ let msg='Ticket gelesen: '+out.from+' → '+out.to+(out.via&&out.via.length?' ('+out.via.length+' Umstieg'+(out.via.length>1?'e':'')+' eingetragen)':'')+'. Bitte alles kurz prüfen.';
+ if(skipped)msg+=' '+skipped+(skipped>1?' Teilstrecken gehören':' Teilstrecke gehört')+' laut Ticket nicht dazu und wurde'+(skipped>1?'n':'')+' weggelassen (unten änderbar).';
  if(miss.length)msg+=' Nicht gefunden: '+miss.join(', ')+'.';
  if(back)msg+=' Rückfahrt erkannt: Nach dem Speichern füllt die App das Formular für die Rückfahrt aus. Der Preis wurde halbiert.';
  if(dup)msg+=' Achtung: Dieses Ticket ist anscheinend schon gespeichert.';
