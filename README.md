@@ -55,6 +55,8 @@ kann nur einchecken, Ziel ändern/auschecken und rückgängig machen und speiche
    (die Funktion prüft die Anmeldung selbst; sonst scheitert die Rückfrage des Browsers).
 4. Bei travelynx.de → Konto → API einen **Travel-Token** erzeugen und in der App im Tab Travelynx → „Einchecken aus der App“ speichern.
 
+Optional trägt die App gefahrene Fahrten automatisch bei Travelynx ein (Travelynx-Tab → Verbindung → „Gefahrene Fahrten automatisch eintragen“). Dafür braucht es einen **Import-Token** von travelynx.de und den Vermittler in der aktuellen Fassung (er kennt dann zusätzlich die Aktion `import`). Wer den Vermittler schon eingerichtet hat, ersetzt den Code und deployt ihn neu.
+
 Bahnhofsnamen übersetzt die App vor dem Senden in die Schreibweise, die Travelynx erwartet (z. B. „Frankfurt (Main) Hbf“ → „Frankfurt(Main)Hbf“).
 
 Läuft die App unter einer anderen Adresse als `https://ogehutut35.github.io`, diese oben in `ALLOWED_ORIGINS` ergänzen.

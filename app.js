@@ -189,7 +189,7 @@ async function sync(){
  }catch(e){syncErr=(e&&e.message)||String(e)}
  try{renderAll()}catch(e){console.error(e)} // Anzeigefehler sind kein Abgleichfehler
  syncing=false;showSync();
- if(!syncErr)purgeOld();
+ if(!syncErr){purgeOld();if(typeof tlxImpRun==='function')setTimeout(tlxImpRun,1500)}
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
 }
 $('#syncInd').addEventListener('click',()=>{
@@ -638,8 +638,10 @@ function renderTickets(){
  const keep=tickets.filter(keepable).filter(t=>(keepDays(t)??0)>=0).sort((a,b)=>(a.keepUntil||'9').localeCompare(b.keepUntil||'9'));
  $('#keep').innerHTML=keep.length?fold('keep','s-ok',keep.length+(keep.length===1?' Ticket':' Tickets')+' noch nutzbar','für eine andere Fahrt'+(keep[0].keepUntil?' · bis '+fmtD(keep[0].keepUntil):''),`<p>Nicht benutzte Tickets, die du für eine andere Fahrt verwenden kannst.</p>${keep.map(t=>`<button type="button" class="kq" data-id="${esc(t.id)}"><span><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc([t.price!==''&&t.price!=null?eur(t.price):'',t.tarif,fmtD(t.date)?'gekauft für '+fmtD(t.date):''].filter(Boolean).join(' · '))}</small></span>${refPill(t)}</button>`).join('')}`):'';
  {const n=typeof tlxMatches==='function'&&tlxTok?tlxMatches().length:0;
-  $('#tlxHint').innerHTML=n?`<button type="button" class="tlxrow" data-go-tlx><span class="tlxlogo">T</span><span class="ft"><b>Travelynx: ${n===1?'1 Fahrt':n+' Fahrten'} zum Übernehmen</b><small>Echte Ankunft und Verspätung eintragen</small></span><span class="chev">›</span></button>`:'';
-  $('#tlxBadge').hidden=!n;$('#tlxBadge').textContent=n;}
+  const f=typeof impFailed==='function'?impFailed().length:0;
+  $('#tlxHint').innerHTML=(n?`<button type="button" class="tlxrow" data-go-tlx><span class="tlxlogo">T</span><span class="ft"><b>Travelynx: ${n===1?'1 Fahrt':n+' Fahrten'} zum Übernehmen</b><small>Echte Ankunft und Verspätung eintragen</small></span><span class="chev">›</span></button>`:'')+
+   (f?`<button type="button" class="tlxrow warn" data-go-tlx><span class="tlxlogo">T</span><span class="ft"><b>Travelynx: ${f===1?'1 Fahrt':f+' Fahrten'} nicht eingetragen</b><small>Antippen, um es nochmal zu versuchen</small></span><span class="chev">›</span></button>`:'');
+  $('#tlxBadge').hidden=!(n+f);$('#tlxBadge').textContent=n+f;}
  $('#ask').innerHTML=ask.length?fold('ask','s-ask',ask.length+(ask.length===1?' Fahrt':' Fahrten')+' zu klären','Bist du gefahren? Status eintragen',`<p>Diese Fahrten liegen in der Vergangenheit. Trag ein, ob du gefahren bist.</p>
   ${ask.map(t=>`<div class="aq" data-id="${esc(t.id)}"><h4>${esc(t.from)} → ${esc(t.to)}</h4><div class="sub">${esc(pd(t.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${t.train?' · '+esc(t.train):''}${t.price!==''&&t.price!=null?' · '+esc(eur(t.price)):''}</div>
    <button type="button" class="btn askedit" data-ae>Status eintragen</button></div>`).join('')}`):'';
@@ -714,6 +716,7 @@ function renderDetail(){
    ${row('Mitreisende',esc(paxList(t).join(', ')))}
    ${row('Umstiege',viaList(t).length?esc(viaList(t).map(v=>v.st).join(', ')):'')}
    ${row('Zugbindung',t.zb?'<b>aufgehoben</b>':'')}
+   ${row('Travelynx',tlxImpLabel(t))}
   </dl></section>
   ${late}${ref}${files}
   ${t.note?`<section class="dbox"><h3>Notiz</h3><p class="dnote">${esc(t.note)}</p></section>`:''}
@@ -1430,6 +1433,7 @@ function renderTlxView(){
  ids.forEach(k=>{const el=$('#'+k);if(el&&keep[k])el.value=keep[k]});
  if(mo&&$('#tlxLive .cinm'))$('#tlxLive .cinm').open=true;
  $('#tlxs').innerHTML=on?tlxHtml():'';
+ $('#tlxImpList').innerHTML=on?tlxImpHtml():'';
  $('#tlxHist').innerHTML=on?tlxHistHtml():'';
  if(on)fitRoute($('#tlxLive .tlxcard'));
 }
@@ -1603,6 +1607,151 @@ $('#tlxs').addEventListener('click',e=>{
  store.save(withState({...m.t,actArr:m.act,arr:m.t.arr||m.plan,delay:m.d?String(m.d):''},'scanned'));
  done();renderTlxView();toast(m.d?'Übernommen: '+m.d+' Min. Verspätung.':'Übernommen: pünktlich angekommen.');
 });
+
+/* ---------- Gefahrene Fahrten automatisch bei Travelynx eintragen ----------
+ Nutzt die Import-Schnittstelle von Travelynx (Import-Token, über den Supabase-Vermittler).
+ Anders als das Einchecken braucht sie kein Zeitfenster und keine Abfahrtstafel – klappt also auch
+ für Regionalzüge und im Nachhinein. Eingetragen werden Tickets mit Status „Gefahren“, frühestens
+ 30 Minuten nach der Ankunft. Fahrten, bei denen du selbst eingecheckt hast, werden erkannt und
+ nicht doppelt eingetragen. Der Stand liegt im Ticket (tlxImp), damit zwei Geräte nicht doppelt eintragen. */
+let tlxImpTok=ls.get('zt.tlxImp',''),tlxImpSince=ls.get('zt.tlxImpSince',''),tlxImpBusy=false,tlxImpWarn='',tlxImpWait=0;
+const IMP_WAIT=30*6e4;
+function impLegs(t){ // Teilstrecken mit fortlaufenden Zeitstempeln (auch über Mitternacht)
+ const base=pd(t.date);if(!base)return[];
+ let off=0,last=-1;
+ const at=hm=>{const m=/^(\d{1,2}):(\d{2})$/.exec(hm||'');if(!m)return null;let v=(+m[1]*60+ +m[2])*6e4;if(v+off<last)off+=864e5;v+=off;last=v;return base.getTime()+v};
+ const L=legs(t).map(l=>({...l,depTs:at(l.dep),arrTs:at(l.arr)}));
+ const z=L[L.length-1];
+ if(z&&z.arrTs){ // echte Ankunft am Ziel
+  if(/^\d{1,2}:\d{2}$/.test(t.actArr||'')){const[h,m]=t.actArr.split(':');let r=base.getTime()+(+h*60+ +m)*6e4;while(r<z.arrTs-6*36e5)r+=864e5;z.realArr=r}
+  else if(+t.delay>0)z.realArr=z.arrTs+t.delay*6e4;
+ }
+ return L;
+}
+const trKey=x=>String(x||'').toUpperCase().replace(/\s+/g,'');
+function tlxSameLeg(j,t,l){
+ if(!j||!j.dp||ymdOf(new Date(j.dp))!==t.date)return false;
+ if(sameSt(j.from,l.from)&&sameSt(j.to,l.to))return true;
+ const tr=parseTrain(l.train);return!!tr&&trKey(j.train)===trKey(tr.type+tr.no)&&(sameSt(j.from,l.from)||sameSt(j.to,l.to));
+}
+function impNeeded(t){
+ if(t.deleted||stateOf(t)!=='scanned'||!tlxImpSince||t.date<tlxImpSince)return false;
+ if(editing&&editing.id===t.id)return false;
+ const s=t.tlxImp;
+ if(s&&(s.done||s.skip))return false;
+ if(s&&s.err&&s.u===(t.updated||0))return false; // wartet auf „Nochmal versuchen“ oder eine Änderung am Ticket
+ const L=impLegs(t),z=L[L.length-1],end=z&&(z.realArr||z.arrTs);
+ if(end)return Date.now()>end+IMP_WAIT;
+ return t.date<today();
+}
+const impFailed=()=>tlxImpTok?tickets.filter(t=>t.tlxImp&&t.tlxImp.err&&!t.tlxImp.done&&!t.tlxImp.skip):[];
+const impOld=()=>tlxImpTok?tickets.filter(t=>!t.deleted&&stateOf(t)==='scanned'&&t.date<tlxImpSince&&!(t.tlxImp&&(t.tlxImp.done||t.tlxImp.skip))):[];
+function tlxImpLabel(t){
+ const s=t.tlxImp;if(!s)return'';
+ if(s.done)return Object.values(s.legs||{}).every(v=>v==='checkin')?'eingecheckt ✓':'eingetragen ✓';
+ if(s.skip)return'nicht eintragen';
+ if(s.err)return'<span class="late">nicht eingetragen</span>';
+ return'';
+}
+async function tlxCall(body,token){
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),TLX_TIMEOUT);
+ try{
+  const{data,error}=await sb.functions.invoke('travelynx',{body:{...body,token},signal:ac.signal});
+  if(error){let msg='';try{msg=(await error.context.json()).error}catch(e){}
+   const x=new Error(msg||'Der Vermittler „travelynx“ bei Supabase antwortet nicht.');x.setup=/Unbekannte Aktion/.test(msg);throw x}
+  return data||{success:false,error:'Leere Antwort von Travelynx.'};
+ }finally{clearTimeout(to)}
+}
+const sec=ms=>Math.round(ms/1000);
+async function tlxImpRun(force){
+ if(tlxImpBusy||!tlxImpTok||!sb||!user||user.offline||!navigator.onLine||encLocked()||!store)return;
+ if(!force&&Date.now()<tlxImpWait)return;
+ const list=tickets.filter(impNeeded).slice(0,10);if(!list.length)return;
+ tlxImpBusy=true;let ok=0;
+ try{
+  if(tlxTok)await tlxFetch(); // neuesten Travelynx-Stand holen: selbst eingecheckte Fahrten erkennen
+  for(const t0 of list){
+   const t=tickets.find(x=>x.id===t0.id);if(!t||!impNeeded(t))continue;
+   const L=impLegs(t),done={...((t.tlxImp||{}).legs||{})};let err='';
+   for(let i=0;i<L.length;i++){
+    if(done[i])continue;
+    const l=L[i],what=L.length>1?'Teilstrecke '+(i+1)+' ('+l.from+' → '+l.to+'): ':'';
+    if(tlxLog.some(j=>tlxSameLeg(j,t,l))){done[i]='checkin';continue}
+    const tr=parseTrain(l.train);
+    if(!tr){err=what+'Die Zugnummer fehlt. Trag sie im Ticket ein, z. B. „ICE 845“ oder „RE 10213“.';break}
+    if(!l.depTs||!l.arrTs){err=what+'Abfahrts- oder Ankunftszeit fehlt. Trag sie im Ticket ein.';break}
+    const r=await tlxCall({action:'import',train:tr,
+     fromStation:{name:await tlxStation(l.from),scheduledTime:sec(l.depTs)},
+     toStation:{name:await tlxStation(l.to),scheduledTime:sec(l.arrTs),...(l.realArr?{realTime:sec(l.realArr)}:{})}},tlxImpTok);
+    if(!r.success){if(/Invalid token|Malformed token/i.test(r.error||'')){const x=new Error('Token');x.tok=true;throw x}err=what+tlxErrDe(r.error);break}
+    done[i]=r.id||1;
+   }
+   const all=L.length&&L.every((_,i)=>done[i]);
+   await store.save({...t,tlxImp:all?{done:Date.now(),legs:done}:{legs:done,err:err||'Unbekannter Fehler.',at:Date.now(),u:t.updated||0}});
+   if(all&&Object.values(done).some(v=>v!=='checkin'))ok++;
+  }
+  tlxImpWarn='';
+ }catch(e){ // Netz, Zeitüberschreitung oder Vermittler veraltet: später nochmal
+  tlxImpWait=Date.now()+5*6e4;
+  tlxImpWarn=e.tok?'Der Import-Token ist ungültig. Erzeuge bei Travelynx (Konto → API → „Import“) einen neuen und trag ihn unter Travelynx → Verbindung ein (vorher den alten unter „Tokens verwalten“ entfernen).':e.setup?'Der Vermittler „travelynx“ in Supabase ist noch die alte Fassung und kennt das Eintragen nicht. Bitte den neuen Code aus supabase/functions/travelynx/index.ts einfügen und neu deployen.':'Gerade nicht erreichbar ('+(e.name==='AbortError'?'keine Antwort':e.message)+'). Ich versuche es in ein paar Minuten wieder.';
+ }
+ tlxImpBusy=false;
+ if(ok)toast(ok===1?'1 Fahrt bei Travelynx eingetragen.':ok+' Fahrten bei Travelynx eingetragen.');
+ renderTickets();renderTlxImp();if($('#v-travelynx').classList.contains('on'))renderTlxView();
+}
+function tlxImpHtml(){
+ if(!tlxImpTok)return'';
+ const f=impFailed();
+ if(!f.length&&!tlxImpWarn)return'';
+ return`<section class="tlxs tlximp"><h3><span class="tlxlogo">T</span>${f.length?(f.length===1?'1 Fahrt':f.length+' Fahrten')+' nicht eingetragen':'Automatisch eintragen'}</h3>
+  ${tlxImpWarn?`<p class="cinfail">${esc(tlxImpWarn)}</p>`:''}
+  ${f.map(t=>`<div class="tlxq" data-iid="${esc(t.id)}"><b>${esc(t.from)} → ${esc(t.to)}</b><small>${esc(fmtD(t.date))}${t.train?' · '+esc(t.train):''}</small>
+   <span class="tlxhint impErr">${esc(t.tlxImp.err)}</span>
+   <div class="row"><button type="button" class="btn pri" data-iretry>Nochmal versuchen</button><button type="button" class="btn" data-iedit>Ticket bearbeiten</button></div>
+   <button type="button" class="linkbtn" data-iskip>Diese Fahrt nicht eintragen</button></div>`).join('')}</section>`;
+}
+$('#tlxImpList').addEventListener('click',async e=>{
+ const q=e.target.closest('[data-iid]');if(!q)return;
+ const t=tickets.find(x=>x.id===q.dataset.iid);if(!t)return;
+ if(e.target.closest('[data-iedit]')){edit(t);return}
+ if(e.target.closest('[data-iskip]')){await store.save({...t,tlxImp:{...t.tlxImp,err:'',skip:Date.now()}});toast('Diese Fahrt wird nicht bei Travelynx eingetragen.');renderTlxView();return}
+ if(e.target.closest('[data-iretry]')){
+  const b=e.target.closest('[data-iretry]');b.disabled=true;b.textContent='Wird eingetragen …';
+  await store.save({...t,tlxImp:{legs:(t.tlxImp||{}).legs||{}}});
+  await tlxImpRun(true);
+  const n=tickets.find(x=>x.id===t.id);
+  if(n&&n.tlxImp&&n.tlxImp.err)toast('Hat wieder nicht geklappt: '+n.tlxImp.err);
+  renderTlxView();
+ }
+});
+function renderTlxImp(){
+ const on=!!tlxImpTok;$('#tlxImpOff').hidden=on;$('#tlxImpOn').hidden=!on;$('#tlxImpDel').hidden=!on;
+ if(!on)return;
+ const n=tickets.filter(t=>t.tlxImp&&t.tlxImp.done&&Object.values(t.tlxImp.legs||{}).some(v=>v!=='checkin')).length,old=impOld().length;
+ $('#tlxImpInfo').innerHTML=`<b>Eingeschaltet</b> für Fahrten ab ${esc(fmtD(tlxImpSince))}. Jede Fahrt mit Status „Gefahren“ wird etwa 30 Minuten nach der Ankunft eingetragen.`+(n?` Bisher eingetragen: ${n}.`:'')+(sb?'':' <b>Dafür muss die App mit Supabase verbunden sein.</b>');
+ const ob=$('#tlxImpOld');ob.hidden=!old;ob.textContent=`Ältere gefahrene Fahrten auch eintragen (${old})`;
+}
+$('#tlxImpSave').addEventListener('click',()=>{
+ const v=$('#tlxImpTok').value.trim();
+ if(!tlxOk(v)){toast('Das sieht nicht wie ein Import-Token aus (Zahl-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).');return}
+ if(v===tlxTok||v===tlxTrav){toast('Das ist dein Status- oder Travel-Token. Hier gehört der Import-Token hin.');return}
+ tlxImpTok=v;ls.set('zt.tlxImp',v);if(!tlxImpSince){tlxImpSince=today();ls.set('zt.tlxImpSince',tlxImpSince)}
+ $('#tlxImpTok').value='';renderTlxImp();renderTickets();toast('Automatisches Eintragen ist eingeschaltet.');tlxImpRun(true);
+});
+$('#tlxImpOld').addEventListener('click',async()=>{
+ const old=impOld();if(!old.length)return;
+ if(!await confirmDlg('Ältere Fahrten eintragen?',old.length+' gefahrene Fahrten vor dem '+fmtD(tlxImpSince)+' werden bei Travelynx eingetragen. Fahrten, die du dort schon von Hand eingetragen oder eingecheckt hast, könnten danach doppelt vorkommen.','Ja, eintragen'))return;
+ tlxImpSince=old.reduce((a,t)=>t.date<a?t.date:a,tlxImpSince);ls.set('zt.tlxImpSince',tlxImpSince);
+ renderTlxImp();toast('Wird eingetragen …');
+ for(let i=0;i<20&&tickets.some(impNeeded);i++){await tlxImpRun(true);if(tlxImpWarn)break}
+});
+$('#tlxImpDel').addEventListener('click',async()=>{
+ if(!await confirmDlg('Import-Token entfernen?','Danach trägt die App gefahrene Fahrten nicht mehr automatisch bei Travelynx ein.','Ja, entfernen'))return;
+ tlxImpTok='';tlxImpSince='';tlxImpWarn='';ls.del('zt.tlxImp');ls.del('zt.tlxImpSince');renderTlxImp();renderTickets();renderTlxView();toast('Import-Token entfernt.');
+});
+renderTlxImp();
+setInterval(()=>{if(!document.hidden)tlxImpRun()},5*6e4);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(tlxImpRun,3000)});
 // Live-Zeile für die Karte „Nächste Fahrt“
 function tlxLive(nx){
  if(!tlxSt||!tlxSt.checkedIn||!nx||Date.now()-tlxAt>15*6e4)return'';
@@ -1629,10 +1778,10 @@ $('#tlxSave').addEventListener('click',()=>{
 $('#tlxNow').addEventListener('click',()=>tlxFetch(true));
 let tlxDelArmed=0;
 $('#tlxDel').addEventListener('click',async()=>{
- if(!await confirmDlg('Travelynx trennen?','Beide Tokens und die gemerkten Fahrten werden von diesem Gerät gelöscht. Deine Tickets bleiben unverändert.','Ja, trennen'))return;
+ if(!await confirmDlg('Travelynx trennen?','Alle Travelynx-Tokens und die gemerkten Fahrten werden von diesem Gerät gelöscht. Deine Tickets bleiben unverändert.','Ja, trennen'))return;
  tlxForget();toast('Travelynx getrennt.');
 });
-function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];tlxTrav='';['zt.tlx','zt.tlxLog','zt.tlxDone','zt.tlxTravel'].forEach(ls.del);renderTlxTrav();renderTlxBox();renderTickets();renderTlxView()}
+function tlxForget(){tlxTok='';tlxSt=null;tlxErr='';tlxAt=0;tlxLog=[];tlxDone=[];tlxTrav='';tlxImpTok='';tlxImpSince='';tlxImpWarn='';['zt.tlx','zt.tlxLog','zt.tlxDone','zt.tlxTravel','zt.tlxImp','zt.tlxImpSince'].forEach(ls.del);renderTlxTrav();renderTlxImp();renderTlxBox();renderTickets();renderTlxView()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(tlxFail||Date.now()-tlxAt>60000))tlxFetch()});
 setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
 window.addEventListener('online',()=>tlxFetch());

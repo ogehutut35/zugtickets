@@ -757,6 +757,11 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 #encLock details .btn{width:100%;margin-top:4px}
 #syncInd.st-lock{--dc:var(--c-warn)}
 #encLock input,#encBox input{background:var(--soft);border:1px solid var(--line)}
+
+.tlxrow.warn .tlxlogo{background:var(--c-warn)}
+.tlximp .impErr{color:var(--c-warn);font-weight:600}
+.tlximp .linkbtn{margin-top:8px}
+#tlxImpBox label{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -905,6 +910,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
    <div id="tlxLive"></div>
    <a class="btn tlxopen" href="https://travelynx.de/" target="_blank" rel="noopener"><span class="tlxlogo">T</span>Travelynx öffnen ↗</a>
    <div id="tlxs"></div>
+   <div id="tlxImpList"></div>
    <div id="tlxHist"></div>
    <div class="box" id="tlxBox">
     <h3 id="tlxBoxT">Travelynx verbinden</h3>
@@ -928,11 +934,24 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
        <p class="hint2" id="tlxTravInfo">Travel-Token gespeichert. Oben kannst du jetzt direkt einchecken.</p>
       </div>
      </div>
+     <div class="tlxtrav" id="tlxImpBox">
+      <h4>Gefahrene Fahrten automatisch eintragen</h4>
+      <div id="tlxImpOff">
+       <p class="hint2">Jede Fahrt, die du als <b>Gefahren</b> markierst, trägt die App nach der Ankunft automatisch bei Travelynx ein – auch Regionalzüge und auch, wenn du nicht eingecheckt hast. Klappt es nicht, siehst du das hier und unten in der Leiste. Dafür brauchst du den <b>Import-Token</b> (travelynx.de → Konto → API → „Import“) und den Vermittler „travelynx“ in der neuesten Fassung. Der Token bleibt nur auf diesem Gerät.</p>
+       <label>Import-Token<input id="tlxImpTok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1234-xxxxxxxx-xxxx-…"></label>
+       <button class="btn" type="button" id="tlxImpSave">Einschalten</button>
+      </div>
+      <div id="tlxImpOn" hidden>
+       <p class="hint2" id="tlxImpInfo"></p>
+       <button class="btn" type="button" id="tlxImpOld" hidden></button>
+      </div>
+     </div>
      <details class="hid tokman">
       <summary class="acctog">Tokens verwalten<i>›</i></summary>
       <p class="hint2">Hier kannst du die gespeicherten Tokens von diesem Gerät löschen. Danach musst du sie bei Travelynx neu holen.</p>
       <button class="btn danger" type="button" id="tlxTravDel">Travel-Token entfernen</button>
-      <button class="btn danger" type="button" id="tlxDel">Travelynx trennen (beide Tokens löschen)</button>
+      <button class="btn danger" type="button" id="tlxImpDel">Import-Token entfernen</button>
+      <button class="btn danger" type="button" id="tlxDel">Travelynx trennen (alle Tokens löschen)</button>
      </details>
     </div>
     <p class="err" id="tlxErr"></p>
@@ -1101,6 +1120,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 </body>
 </html>
