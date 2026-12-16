@@ -19,7 +19,7 @@ und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Tick
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
 | `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
 | `supabase/functions/travelynx/index.ts` | Optional: Vermittler (Supabase Edge Function) zum Ein- und Auschecken bei Travelynx aus der App |
-| `vendor/` | Supabase-Bibliothek (Version 2.120.0), Bahnhofsliste `stations.js` (Stationsdaten der DB Station&Service AG, CC BY 4.0, über das npm-Paket db-stations) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
+| `vendor/` | Supabase-Bibliothek (Version 2.120.0), Bahnhofsliste `stations.js` (Stationsdaten der DB Station&Service AG, CC BY 4.0, über das npm-Paket db-stations; dazu die Travelynx-Schreibweisen der Bahnhofsnamen aus Travel-Status-DE-IRIS von Birte Kristina Friesel, Lizenz wie Perl) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
 ## Einrichten
 
