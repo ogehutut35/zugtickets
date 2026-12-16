@@ -746,6 +746,7 @@ details.hid .btn{margin-top:6px}
 @keyframes tlxspin{to{transform:rotate(360deg)}}
 .tlxprog .btn{display:flex;justify-content:center;text-decoration:none;margin:8px 0}
 body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .tlxact .btn,body.tlxbusy #tlxLive [data-tto]{opacity:.5;pointer-events:none}
+.tlxopen{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0 14px;text-decoration:none}.btn.tlxopen .tlxlogo{width:24px;height:24px;font-size:13px;border-radius:7px;margin:0}
 </style>
 </head>
 <body>
@@ -880,6 +881,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
   <section class="view" id="v-travelynx">
    <div id="tlxLive"></div>
+   <a class="btn tlxopen" href="https://travelynx.de/" target="_blank" rel="noopener"><span class="tlxlogo">T</span>Travelynx öffnen ↗</a>
    <div id="tlxs"></div>
    <div id="tlxHist"></div>
    <div class="box" id="tlxBox">
@@ -1035,6 +1037,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>
