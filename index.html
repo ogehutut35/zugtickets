@@ -746,6 +746,16 @@ details.hid .btn{margin-top:6px}
 .tlxprog .pg-wait{opacity:.55}
 .tlxprog .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc-hi);animation:tlxspin .8s linear infinite}
 @keyframes tlxspin{to{transform:rotate(360deg)}}
+/* Rückmeldung: Ladebalken und Knöpfe */
+html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
+html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
+@keyframes loadbar{to{background-position:100% 0}}
+.isbusy{pointer-events:none;cursor:progress;opacity:.8}
+.btn.isbusy,button.btn.isbusy{position:relative;padding-right:44px}
+.btn.isbusy::after{content:"";position:absolute;right:16px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:tlxspin .7s linear infinite}
+.btn.tap,button.tap{animation:tapk .3s ease-out}
+@keyframes tapk{0%{transform:scale(.95)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.btn.tap,button.tap{animation:none}html.loading::before{animation:none;background:var(--red)}.btn.isbusy::after{animation-duration:2s}}
 .tlxprog .btn{display:flex;justify-content:center;text-decoration:none;margin:8px 0}
 body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .tlxact .btn,body.tlxbusy #tlxLive [data-tto]{opacity:.5;pointer-events:none}
 .tlxopen{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0 14px;text-decoration:none}.btn.tlxopen .tlxlogo{width:24px;height:24px;font-size:13px;border-radius:7px;margin:0}
@@ -1127,6 +1137,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>

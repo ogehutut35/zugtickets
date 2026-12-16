@@ -7,6 +7,37 @@ if(!document.getElementById('detail')){
 }
 try{sessionStorage.removeItem('zt.reload')}catch(e){}
 const $=s=>document.querySelector(s);
+/* ---------- Rückmeldung: Ladebalken oben, Knöpfe zeigen „läuft …“ ---------- */
+// Jede Anfrage ans Internet und jede länger dauernde Aktion nach einem Tippen wird sichtbar:
+// oben läuft ein dünner Balken, der gedrückte Knopf bekommt einen Dreh-Kreis und lässt sich nicht doppelt drücken.
+let busyN=0,busyT=null;const busyB=new Map();
+function busyOn(b){
+ if(++busyN===1){clearTimeout(busyT);busyT=setTimeout(()=>document.documentElement.classList.add('loading'),250)}
+ if(b){const x=busyB.get(b)||{n:0,t:null};x.n++;clearTimeout(x.t);if(x.n===1)x.t=setTimeout(()=>{b.classList.add('isbusy');b.setAttribute('aria-busy','true')},120);busyB.set(b,x)}
+}
+function busyOff(b){
+ if(busyN>0&&--busyN===0){clearTimeout(busyT);document.documentElement.classList.remove('loading')}
+ const x=b&&busyB.get(b);if(x&&--x.n<=0){clearTimeout(x.t);busyB.delete(b);b.classList.remove('isbusy');b.removeAttribute('aria-busy')}
+}
+function busy(p,b){busyOn(b);return Promise.resolve(p).finally(()=>busyOff(b))}
+if(window.fetch){const f0=window.fetch.bind(window);window.fetch=(...a)=>{busyOn(null);let r;try{r=f0(...a)}catch(e){busyOff(null);throw e}r.then(()=>busyOff(null),()=>busyOff(null));return r}}
+function evBtn(e){
+ const t=e.target;if(!t||!t.closest)return null;
+ if(e.type==='submit')return e.submitter||t.querySelector('button[type=submit],button:not([type])');
+ if(e.type==='change')return t.closest('label')||(t.id&&document.querySelector('label[for="'+t.id+'"]'))||null;
+ return t.closest('button,.btn,[role=button]');
+}
+{const add0=EventTarget.prototype.addEventListener,rem0=EventTarget.prototype.removeEventListener,W=new WeakMap();
+ EventTarget.prototype.addEventListener=function(type,fn,opt){
+  if(typeof fn==='function'&&(type==='click'||type==='submit'||type==='change')){
+   let w=W.get(fn);
+   if(!w){w=function(e){const r=fn.apply(this,arguments);if(r&&typeof r.then==='function'){const b=evBtn(e);busyOn(b);r.then(()=>busyOff(b),()=>busyOff(b))}return r};W.set(fn,w)}
+   return add0.call(this,type,w,opt)}
+  return add0.call(this,type,fn,opt)};
+ EventTarget.prototype.removeEventListener=function(type,fn,opt){return rem0.call(this,type,(fn&&W.get(fn))||fn,opt)};
+}
+// Sofortige Bestätigung beim Tippen: Knopf „federt“ kurz
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button,.btn,[role=button]');if(!b)return;b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),300)},{capture:true,passive:true});
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n||0);
 const pd=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return y?new Date(y,m-1,d):null};
