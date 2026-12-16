@@ -10,7 +10,8 @@
 // - Erlaubt nur die Aktionen checkin, checkout, undo und import.
 // - Speichert nichts und schreibt keine Inhalte (Token, Bahnhöfe) ins Protokoll.
 
-const ALLOWED_ORIGINS = ["https://ogehutut35.github.io"];
+// Adressen, unter denen die App läuft (Cloudflare; GitHub Pages nur noch für den Umzug)
+const ALLOWED_ORIGINS = ["https://zugtickets.tisoschi.workers.dev", "https://ogehutut35.github.io"];
 const TRAVELYNX = "https://travelynx.de/api/v1/travel";
 const TRAVELYNX_IMPORT = "https://travelynx.de/api/v1/import";
 

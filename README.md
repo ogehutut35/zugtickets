@@ -8,7 +8,7 @@ Optional zeigt die App im Tab **Travelynx** live, in welchem Zug du bei [Travely
 checkt dich auf Wunsch direkt ein und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Ticket zu übernehmen
 (die Tokens bleiben nur auf dem Gerät).
 
-Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
+Die App läuft über **Cloudflare** (Workers mit statischen Dateien, Einstellungen in `wrangler.jsonc`, `.assetsignore` und `_headers`): https://zugtickets.tisoschi.workers.dev/
 
 ## Dateien
 
@@ -26,11 +26,11 @@ Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
 
 ## Einrichten
 
-1. **GitHub Pages:** Repo → Settings → Pages → „Deploy from a branch“ → Branch `main`, Ordner `/ (root)`.
-   Es gibt nichts zu bauen. Die App ist danach unter `https://<name>.github.io/zugtickets/` erreichbar.
+1. **Cloudflare:** dash.cloudflare.com → Workers & Pages → Erstellen → Repo verbinden → Project name `zugtickets`, Build command leer, Deploy command `npx wrangler deploy`.
+   Es gibt nichts zu bauen. Jeder Push auf `main` wird automatisch veröffentlicht (kostenloser Tarif: 3.000 Build-Minuten pro Monat, Aufrufe unbegrenzt).
 2. **Supabase:** Neues Projekt anlegen → „SQL Editor“ → Inhalt von `supabase.sql` einfügen → „Run“.
 3. **Supabase → Authentication → URL Configuration:** Bei „Site URL“ die Adresse der App eintragen
-   (die GitHub-Pages-Adresse, damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
+   (die Cloudflare-Adresse, damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
 4. **`config.js`:** Projekt-URL und den `anon`/`publishable` Key eintragen
    (Supabase → Project Settings → API). Niemals den `service_role`/`secret` Key.
 
@@ -59,7 +59,7 @@ Optional trägt die App gefahrene Fahrten automatisch bei Travelynx ein (Travely
 
 Bahnhofsnamen übersetzt die App vor dem Senden in die Schreibweise, die Travelynx erwartet (z. B. „Frankfurt (Main) Hbf“ → „Frankfurt(Main)Hbf“).
 
-Läuft die App unter einer anderen Adresse als `https://ogehutut35.github.io`, diese oben in `ALLOWED_ORIGINS` ergänzen.
+Läuft die App unter einer anderen Adresse, diese oben in `ALLOWED_ORIGINS` ergänzen und den Vermittler neu deployen.
 
 ## Optional: Ende-zu-Ende-Verschlüsselung
 
