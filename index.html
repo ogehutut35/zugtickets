@@ -753,6 +753,8 @@ details.hid .btn{margin-top:6px}
 .pdflegs{display:flex;flex-direction:column;gap:6px;background:var(--soft);border-radius:14px;padding:10px 12px}.pdflh{margin:0 0 2px;font-size:13px;font-weight:600}
 label.pdfleg{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;color:var(--ink);line-height:1.35;cursor:pointer}label.pdfleg input{width:20px;height:20px;min-height:0;padding:0;flex:none;margin:1px 0 0;box-shadow:none;accent-color:var(--red)}.pdfleg small{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:var(--line);font-size:11px;font-weight:600}
 .pdftxt summary{font-size:13px;color:var(--mut);cursor:pointer}.pdftxt pre{max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:8px;margin:6px 0 0}
+label.vpaid{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;color:var(--ink);cursor:pointer}label.vpaid input{width:20px;height:20px;min-height:0;padding:0;flex:none;margin:2px 0 0;box-shadow:none;accent-color:var(--red)}label.vpaid small{display:block;font-weight:500;color:var(--mut);font-size:12.5px}
+.nlegs li.free,.vlegs li.free{opacity:.6}.nlegs li.free em,.vlegs li.free em{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.14);margin-left:4px}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -849,7 +851,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
      <div class="full pdfimp" id="pdfImp">
       <label class="btn pri" id="pdfImpBtn">📄 Ticket aus PDF einlesen<input id="pdfIn" type="file" accept="application/pdf,.pdf" hidden></label>
       <p class="pdfmsg" id="pdfMsg">Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.</p>
-      <div class="pdflegs" id="pdfLegs" hidden></div>
       <details class="pdftxt" id="pdfTxtBox" hidden><summary>Gelesenen Text anzeigen</summary><p class="pdfmsg">Nur zur Kontrolle, falls etwas falsch erkannt wurde. Der Text bleibt auf deinem Gerät.</p><pre id="pdfTxt"></pre></details>
      </div>
      <label id="fromL" for="f-from">Von<button type="button" id="swapFT" class="swap" aria-label="Von und Nach tauschen" title="Von und Nach tauschen">⇄</button><input id="f-from" required autocomplete="off" data-st placeholder="z. B. Köln Hbf"></label>
@@ -859,6 +860,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
      <label>Ankunft<input id="f-arr" type="time"></label>
      <label id="trainL">Zug<input id="f-train" autocomplete="off" placeholder="ICE 945"></label>
      <p class="full xhint" id="trainHint"></p>
+     <label class="full vpaid" id="paid0L" hidden><input type="checkbox" id="f-paid0" checked><span>Erste Teilstrecke ist im Ticket bezahlt<small>Haken weg = nur mitgebucht, z. B. Regionalzug mit Deutschlandticket</small></span></label>
      <div class="full vias">
       <div id="viaList"></div>
       <button type="button" class="btn addf" id="viaAdd">+ Umstieg hinzufügen</button>
@@ -1146,6 +1148,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 </body>
 </html>

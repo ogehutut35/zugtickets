@@ -588,14 +588,18 @@ const nextDay=t=>t.time&&t.arr&&toMin(t.arr)<toMin(t.time);
 const times=t=>t.time&&t.arr?t.time+' → '+t.arr+(nextDay(t)?' (+1)':''):t.time?'ab '+t.time:t.arr?'an '+t.arr:'';
 /* Umstiege: via=[{st,arr,dep,train}] – Ankunft am Umstiegsbahnhof, Weiterfahrt und Zug der nächsten Teilstrecke */
 const viaList=t=>Array.isArray(t.via)?t.via.filter(v=>v&&v.st):[];
-function legs(t){const v=viaList(t),st=[{st:t.from,dep:t.time,train:t.train},...v,{st:t.to,arr:t.arr}];
- return st.slice(0,-1).map((a,i)=>({from:a.st,to:st[i+1].st,dep:a.dep||'',arr:st[i+1].arr||'',train:a.train||''}))}
+function legs(t){const v=viaList(t),st=[{st:t.from,dep:t.time,train:t.train,free:!!t.free0},...v,{st:t.to,arr:t.arr}];
+ return st.slice(0,-1).map((a,i)=>({from:a.st,to:st[i+1].st,dep:a.dep||'',arr:st[i+1].arr||'',train:a.train||'',free:!!(v.length&&a.free)}))}
+// Teilstrecken, die nur mitgebucht sind (z. B. Regionalzug mit Deutschlandticket), gehören nicht zum Ticket.
+// paidRoute: für welche Strecke das Ticket gilt – nur wenn es nicht die ganze Fahrt ist.
+function paidRoute(t){const L=legs(t),P=L.filter(l=>!l.free);if(!P.length||P.length===L.length)return null;
+ return{from:P[0].from,to:P[P.length-1].to,trains:P.map(l=>l.train).filter(Boolean)}}
 const xferMin=v=>spanMin(v.arr,v.dep);
 const SHORT=10; // knapper Umstieg unter 10 Minuten
 const shortXfer=t=>viaList(t).filter(v=>{const m=xferMin(v);return m!=null&&m<SHORT});
 const viaText=t=>{const v=viaList(t);return v.length?'über '+v.map(x=>x.st).join(', '):''};
 function legsHtml(t,cls){const v=viaList(t);if(!v.length)return'';
- return `<ol class="${cls}">${legs(t).map((l,i)=>`<li><b>${esc(l.train||'Zug')}</b> <span>${esc(l.from)}${l.dep?' '+esc(l.dep):''} → ${esc(l.to)}${l.arr?' '+esc(l.arr):''}</span></li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${esc(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
+ return `<ol class="${cls}">${legs(t).map((l,i)=>`<li${l.free?' class="free"':''}><b>${esc(l.train||'Zug')}</b> <span>${esc(l.from)}${l.dep?' '+esc(l.dep):''} → ${esc(l.to)}${l.arr?' '+esc(l.arr):''}</span>${l.free?' <em>nicht im Ticket</em>':''}</li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${esc(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
 const subline=t=>[t.train,viaText(t),times(t),t.tarif,t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
@@ -609,7 +613,7 @@ function item(t){
   <div class="date"><b>${d?d.getDate():'?'}</b><span>${d?MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2):''}</span></div>
   <div class="mid" data-a="edit"><h3>${esc(t.from)} → ${esc(t.to)}</h3><div class="sub">${esc(subline(t))}</div></div>
   <div class="pr">${t.price!==''&&t.price!=null?esc(eur(t.price)):'–'}</div>
-  <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${t.bc?`<span class="pill bc">${esc(bcShort(t.bc))}</span>`:''}${ref}${dl}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
+  <div class="row2"><span class="pill stat"><i></i>${s.l}</span>${t.bc?`<span class="pill bc">${esc(bcShort(t.bc))}</span>`:''}${ref}${dl}${paidRoute(t)?`<span class="pill tag">Ticket: ${esc(paidRoute(t).from)} → ${esc(paidRoute(t).to)}</span>`:''}${shortXfer(t).length?`<span class="pill tag xshort">Knapper Umstieg (${esc(fmtDur(xferMin(shortXfer(t)[0])))})</span>`:''}${forOther(t)?`<span class="pill tag who">${esc(whoLabel(t))}</span>`:''}${paxList(t).length?`<span class="pill tag who" title="${esc(paxList(t).join(', '))}">+${paxList(t).length} Mitreisende${paxList(t).length>1?'':'r'}</span>`:''}${t.zb?'<span class="pill tag">Zugbindung aufgehoben</span>':''}${t.files&&t.files.length?`<button type="button" class="pill clip" data-a="files" aria-label="Dateien ansehen">${CLIP}${t.files.length}</button>`:''}</div>
   </article>`;
 }
 // Countdown für die Karte „Nächste Fahrt“
@@ -750,11 +754,12 @@ function renderDetail(){
    ${row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')}
    ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',t.bc?`<span class="pill bc">${esc(t.bc)}</span>`:'')}
    ${row('Wagen / Platz',esc(t.seat||''))}
-   ${row('Buchungsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:'')}
+   ${row('Ticket gilt für',(pr=>pr?`<b>${esc(pr.from)} → ${esc(pr.to)}</b>${pr.trains.length?' ('+esc(pr.trains.join(', '))+')':''}<br><small>Die anderen Teilstrecken sind nur mitgebucht (z. B. mit Deutschlandticket).</small>`:'')(paidRoute(t)))}
+   ${row('Auftragsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:'')}
    ${row('Reisende Person',forOther(t)?esc(t.whoName||'Andere Person'):'Ich')}
    ${row('Mitreisende',esc(paxList(t).join(', ')))}
    ${row('Umstiege',viaList(t).length?esc(viaList(t).map(v=>v.st).join(', ')):'')}
-   ${row('Zugbindung',t.zb?'<b>aufgehoben</b>':'')}
+   ${row('Zugbindung',t.zb?'<b>aufgehoben</b>'+(paidRoute(t)?' – gilt für '+esc(paidRoute(t).from)+' → '+esc(paidRoute(t).to):''):'')}
    ${row('Travelynx',tlxImpLabel(t))}
   </dl></section>
   ${late}${ref}${files}
@@ -840,7 +845,7 @@ $('#paxAdd').addEventListener('click',addPax);
 $('#f-pax').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPax()}});
 $('#paxList').addEventListener('click',e=>{const b=e.target.closest('[data-px]');if(b){formPax.splice(+b.dataset.px,1);renderPax()}});
 let formVia=[];
-function readVia(){return [...document.querySelectorAll('#viaList .via')].map(r=>({st:r.querySelector('[data-k=st]').value.trim(),arr:r.querySelector('[data-k=arr]').value,dep:r.querySelector('[data-k=dep]').value,train:r.querySelector('[data-k=train]').value.trim()}))}
+function readVia(){return [...document.querySelectorAll('#viaList .via')].map(r=>({st:r.querySelector('[data-k=st]').value.trim(),arr:r.querySelector('[data-k=arr]').value,dep:r.querySelector('[data-k=dep]').value,train:r.querySelector('[data-k=train]').value.trim(),free:!r.querySelector('[data-k=paid]').checked}))}
 function viaHint(r){const v={arr:r.querySelector('[data-k=arr]').value,dep:r.querySelector('[data-k=dep]').value},m=xferMin(v),h=r.querySelector('.xhint');
  h.className='xhint'+(m!=null&&m<SHORT?' short':'');h.textContent=m==null?'':`Umstiegszeit: ${fmtDur(m)}${m<SHORT?' – das ist knapp!':''}`}
 function renderVia(){
@@ -849,9 +854,10 @@ function renderVia(){
   <label>Ankunft<input data-k="arr" type="time" value="${esc(v.arr||'')}"></label>
   <label>Weiterfahrt<input data-k="dep" type="time" value="${esc(v.dep||'')}"></label>
   <label class="vfull">Weiter mit Zug<input data-k="train" autocomplete="off" placeholder="z. B. ICE 557" value="${esc(v.train||'')}"></label>
+  <label class="vfull vpaid"><input type="checkbox" data-k="paid"${v.free?'':' checked'}><span>Diese Teilstrecke ist im Ticket bezahlt<small>Haken weg = nur mitgebucht, z. B. mit Deutschlandticket</small></span></label>
   <p class="xhint"></p></div>`).join('');
  document.querySelectorAll('#viaList .via').forEach(viaHint);
- $('#trainL').firstChild.textContent=formVia.length?'Erster Zug':'Zug';
+ $('#trainL').firstChild.textContent=formVia.length?'Erster Zug':'Zug';$('#paid0L').hidden=!formVia.length;
  $('#viaAdd').textContent=formVia.length?'+ Weiteren Umstieg hinzufügen':'+ Umstieg hinzufügen';
 }
 $('#swapFT').addEventListener('click',()=>{const a=$('#f-from'),b=$('#f-to');[a.value,b.value]=[b.value,a.value];const sw=$('#swapFT');sw.classList.remove('spun');void sw.offsetWidth;sw.classList.add('spun')});
@@ -870,7 +876,7 @@ function fillForm(t){
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
  F.forEach(k=>{let v=t?(t[k]??''):'';const el=$('#f-'+k);if(el.tagName==='SELECT'&&v!==''&&![...el.options].some(o=>o.value===String(v))){const o=new Option(v,v);o.dataset.tmp='1';el.add(o)} // alter Wert, der nicht mehr in der Liste steht, bleibt erhalten
  if((k==='price'||k==='refAmt'||k==='compAmt')&&v!=='')v=String(v).replace('.',',');$('#f-'+k).value=v});
- $('#f-zb').checked=!!(t&&t.zb);
+ $('#f-zb').checked=!!(t&&t.zb);$('#f-paid0').checked=!(t&&t.free0);
  $('#actHint').textContent='';
  formVia=t?viaList(t).map(v=>({...v})):[];renderVia();
  setWho(t&&forOther(t)?'other':'me');$('#f-whoName').value=t&&t.whoName||'';formPax=t?paxList(t).slice():[];$('#f-pax').value='';renderPax();
@@ -878,7 +884,7 @@ function fillForm(t){
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
  $('#ferr').textContent='';$('#delBtn').hidden=!t;
  $('#saveBtn').textContent=t?'Änderungen speichern':'Ticket speichern';
- $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;showLegPick([],[],null);$('#pdfTxtBox').hidden=true;$('#pdfTxt').textContent='';pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();formClean();
+ $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;$('#pdfTxtBox').hidden=true;$('#pdfTxt').textContent='';pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();formClean();
 }
 $('#frm').addEventListener('submit',async e=>{
  e.preventDefault();if(!store)return;
@@ -887,10 +893,11 @@ $('#frm').addEventListener('submit',async e=>{
  v.price=num(v.price);v.refAmt=num(v.refAmt);v.compAmt=num(v.compAmt);
  v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
- const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st),who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
+ {const vv=readVia().filter(x=>x.st);if(vv.length&&!$('#f-paid0').checked&&vv.every(x=>x.free)){$('#ferr').textContent='Mindestens eine Teilstrecke muss im Ticket bezahlt sein.';return}}
+ const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st).map(v=>{const o={...v};if(!o.free)delete o.free;return o}),free0:readVia().some(v=>v.st)&&!$('#f-paid0').checked,who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
  try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];formClean();const wasEdit=!!editing;editing=null;
   const pr=!wasEdit&&pendingRet;pendingRet=null;
-  if(pr){go('neu');fillForm(null);applyTrip(pr.trip,pr.r,pr.price);showLegPick(pr.legs,pr.sel,pr.r);try{const f=await addFile(pr.file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){}
+  if(pr){go('neu');fillForm(null);applyTrip(pr.trip,pr.r,pr.price);try{const f=await addFile(pr.file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){}
    pdfMsg('Hinfahrt gespeichert. Jetzt die Rückfahrt prüfen und speichern (das PDF ist wieder angehängt).','ok');scrollTo(0,0);toast('Hinfahrt gespeichert – jetzt die Rückfahrt.');return}
   go(wasEdit?'t/'+encodeURIComponent(t.id):'tickets');toast(wasEdit?'Änderungen gespeichert.':'Ticket gespeichert.')}
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
@@ -974,11 +981,12 @@ function pickLegs(legs,from,to){
  return legs.map((l,i)=>i>=a&&i<=z);
 }
 // Fahrt (Liste von Teilstrecken) in Formularwerte umwandeln
-function tripOf(legs,r){
+function tripOf(legs,r,sel){
  if(!legs.length)return r.from&&r.to?{from:r.from,to:r.to,date:r.full}:null;
- const a=legs[0],z=legs[legs.length-1],seats=[...new Set(legs.map(l=>l.seat).filter(Boolean))];
- return{from:a.from,to:z.to,date:a.date,time:a.dep,arr:z.arr,train:a.train,seat:seats.join(' / '),
-  via:legs.slice(1).map((l,i)=>({st:l.from,arr:legs[i].arr,dep:l.dep,train:l.train}))};
+ sel=sel||legs.map(()=>true);
+ const a=legs[0],z=legs[legs.length-1],seats=[...new Set(legs.filter((l,i)=>sel[i]).map(l=>l.seat).filter(Boolean))];
+ return{from:a.from,to:z.to,date:a.date,time:a.dep,arr:z.arr,train:a.train,seat:seats.join(' / '),free0:legs.length>1&&!sel[0],
+  via:legs.slice(1).map((l,i)=>({st:l.from,arr:legs[i].arr,dep:l.dep,train:l.train,free:!sel[i+1]}))};
 }
 function setSel(id,v){const el=$('#'+id);if(!v)return;if(![...el.options].some(o=>o.value===v)){const o=new Option(v,v);o.dataset.tmp='1';el.add(o)}el.value=v}
 function applyTrip(trip,r,price){
@@ -986,24 +994,11 @@ function applyTrip(trip,r,price){
  if(price)$('#f-price').value=price;
  setSel('f-tarif',r.tarif);setSel('f-bc',r.bc);if(r.cls)$('#f-cls').value=r.cls;
  if(r.book)$('#f-book').value=r.book;
+ $('#f-paid0').checked=!trip.free0;
  formVia=(trip.via||[]).map(v=>({...v}));renderVia();trainHint();
 }
 const halfPrice=p=>{const n=num(p);return n&&!Number.isNaN(n)?String((Math.round(n*50)/100).toFixed(2)).replace('.',','):''};
-let pendingRet=null,legPick=null;
-function legLabel(l){return(l.train||'Zug ?')+' · '+l.from+' '+l.dep+' → '+l.to+' '+(l.arr||'')}
-function showLegPick(legs,sel,r){
- const box=$('#pdfLegs');legPick=legs.length>1?{legs,sel,r}:null;
- if(!legPick){box.hidden=true;box.innerHTML='';return}
- box.hidden=false;
- box.innerHTML='<p class="pdflh">Teilstrecken im PDF – Haken nur bei denen, für die dieses Ticket gilt:</p>'+legs.map((l,i)=>`<label class="pdfleg"><input type="checkbox" data-leg="${i}"${sel[i]?' checked':''}><span>${esc(legLabel(l))}${l.fern?'':' <small>Regional</small>'}</span></label>`).join('');
-}
-function applyLegPick(){
- if(!legPick)return;const L=legPick.legs.filter((l,i)=>legPick.sel[i]);
- if(!L.length){pdfMsg('Mindestens eine Teilstrecke muss angehakt sein.','warn');return}
- const t=tripOf(L,legPick.r);for(const k of ['from','to','date','time','arr','train','seat'])$('#f-'+k).value=t[k]||'';
- formVia=t.via.map(v=>({...v}));renderVia();trainHint();
-}
-$('#pdfLegs').addEventListener('change',e=>{const c=e.target.closest('[data-leg]');if(!c||!legPick)return;legPick.sel[+c.dataset.leg]=c.checked;applyLegPick()});
+let pendingRet=null;
 function pdfMsg(t,c){const m=$('#pdfMsg');m.textContent=t;m.className='pdfmsg'+(c?' '+c:'')}
 async function importPdf(file){
  if(!/pdf/i.test(file.type||'')&&!/\.pdf$/i.test(file.name||'')){pdfMsg('Das ist kein PDF. Bitte das Ticket als PDF auswählen.','warn');return}
@@ -1013,16 +1008,15 @@ async function importPdf(file){
  let f;try{f=await addFile(file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){pdfMsg(e.message||String(e),'warn');return}
  if(r){const t=$('#pdfTxt');t.textContent=r.lines.join('\n');$('#pdfTxtBox').hidden=false}
  const selO=r?pickLegs(r.legs,r.from,r.to):[],selR=r?pickLegs(r.ret,r.rfrom||r.to,r.rto||r.from):[];
- const out=r&&tripOf(r.legs.filter((l,i)=>selO[i]),r),back=r&&r.ret.length?tripOf(r.ret.filter((l,i)=>selR[i]),r):null;
- if(r)showLegPick(r.legs,selO,r);
+ const out=r&&tripOf(r.legs,r,selO),back=r&&r.ret.length?tripOf(r.ret,r,selR):null;
  if(!out){pendingRet=null;pdfMsg('Das PDF ist angehängt, aber die Fahrt konnte nicht gelesen werden. Bitte die Felder selbst ausfüllen.','warn');return}
  applyTrip(out,r,back?halfPrice(r.price):r.price);
- pendingRet=back?{trip:back,r,price:halfPrice(r.price),file,legs:r.ret,sel:selR}:null;
+ pendingRet=back?{trip:back,r,price:halfPrice(r.price),file}:null;
  const skipped=selO.filter(x=>!x).length;
  const miss=[['Datum',out.date],['Abfahrt',out.time],['Ankunft',out.arr],['Zug',out.train],['Preis',r.price],['Tarif',r.tarif],['Auftragsnummer',r.book]].filter(x=>!x[1]).map(x=>x[0]);
  const dup=r.book&&tickets.find(t=>t.book===r.book&&t.date===out.date&&t.from===out.from);
  let msg='Ticket gelesen: '+out.from+' → '+out.to+(out.via&&out.via.length?' ('+out.via.length+' Umstieg'+(out.via.length>1?'e':'')+' eingetragen)':'')+'. Bitte alles kurz prüfen.';
- if(skipped)msg+=' '+skipped+(skipped>1?' Teilstrecken gehören':' Teilstrecke gehört')+' laut Ticket nicht dazu und wurde'+(skipped>1?'n':'')+' weggelassen (unten änderbar).';
+ if(skipped)msg+=' '+skipped+(skipped>1?' Teilstrecken sind':' Teilstrecke ist')+' laut Ticket nur mitgebucht und als „nicht im Ticket“ markiert. Bezahlt ist: '+r.legs.find((l,i)=>selO[i]).from+' → '+[...r.legs].reverse().find((l,i)=>selO[r.legs.length-1-i]).to+'. Ändern kannst du das bei den Umstiegen.';
  if(miss.length)msg+=' Nicht gefunden: '+miss.join(', ')+'.';
  if(back)msg+=' Rückfahrt erkannt: Nach dem Speichern füllt die App das Formular für die Rückfahrt aus. Der Preis wurde halbiert.';
  if(dup)msg+=' Achtung: Dieses Ticket ist anscheinend schon gespeichert.';
