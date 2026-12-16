@@ -1,0 +1,10 @@
+// Einstellungen für Cloudflare (Workers mit statischen Dateien).
+// Es gibt nichts zu bauen: Cloudflare veröffentlicht die Dateien dieses Ordners direkt.
+// Welche Dateien NICHT veröffentlicht werden, steht in .assetsignore.
+{
+  "name": "zugtickets",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "."
+  }
+}

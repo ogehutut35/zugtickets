@@ -1,0 +1,14 @@
+# Diese Dateien gehören nicht auf die Webseite (Cloudflare lädt sie nicht hoch)
+.git
+.github
+.gitignore
+.assetsignore
+wrangler.jsonc
+.wrangler
+node_modules
+README.md
+netlify.toml
+supabase
+supabase.sql
+supabase-2fa.sql
+.nojekyll
