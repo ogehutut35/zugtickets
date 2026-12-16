@@ -755,6 +755,11 @@ label.pdfleg{display:flex;flex-direction:row;align-items:flex-start;gap:10px;fon
 .pdftxt summary{font-size:13px;color:var(--mut);cursor:pointer}.pdftxt pre{max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:8px;margin:6px 0 0}
 label.vpaid{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;color:var(--ink);cursor:pointer}label.vpaid input{width:20px;height:20px;min-height:0;padding:0;flex:none;margin:2px 0 0;box-shadow:none;accent-color:var(--red)}label.vpaid small{display:block;font-weight:500;color:var(--mut);font-size:12.5px}
 .nlegs li.free,.vlegs li.free{opacity:.6}.nlegs li.free em,.vlegs li.free em{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.14);margin-left:4px}
+.remind{display:grid;gap:10px}.remind:empty{display:none}
+.rem{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 1px 2px var(--sh),0 4px 14px var(--sh)}
+.rem .ri{font-size:22px;line-height:1}.rem>div{flex:1;min-width:0}.rem b{display:block;font-size:15px}.rem small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:2px}
+.rem.rcin{border:2px solid var(--red)}
+.rrow{display:flex;gap:8px;margin-top:10px}.rrow .btn{flex:1;min-height:40px;font-size:14px;padding:0 10px;display:flex;align-items:center;justify-content:center;text-decoration:none}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -829,6 +834,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
   </div>
   <!-- Tickets -->
   <section class="view" id="v-tickets">
+   <div id="remind" class="remind"></div>
    <div id="next" class="next none"><span class="lab">Lade deine Tickets…</span></div>
    <div class="mini" id="mini"></div>
    <div id="keep"></div>
@@ -1148,6 +1154,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>

@@ -14,6 +14,12 @@ Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
 
 Im Formular „Neues Ticket“ ganz oben: **📄 Ticket aus PDF einlesen**. Die App liest das Bahn-PDF nur auf dem Gerät (pdf.js), füllt Strecke, Datum, Zeiten, Zugnummern, Umstiege, Platz, Preis, Tarif, Klasse, BahnCard und Auftragsnummer aus und hängt das PDF an. Bei Hin- und Rückfahrt in einem PDF wird nach dem Speichern die Rückfahrt als zweites Ticket vorbereitet.
 
+## Automatisch
+
+- **Ticket per „Teilen“ (Android, installierte App):** PDF in der Mail-App teilen → „Zugtickets“. Die Datei bleibt auf dem Gerät (Service Worker legt sie kurz ab), das Formular wird ausgefüllt.
+- **Verspätung von Travelynx:** Bei Tickets, die man selbst auf „Gefahren“ gesetzt hat, werden Ankunft und Verspätung eingetragen. Den Status ändert die App nie selbst.
+- **Erinnerungen** oben in „Tickets“: Einchecken kurz vor der Abfahrt, nicht beantragte Entschädigung, Sicherung älter als 30 Tage.
+
 ## Dateien
 
 | Datei | Wofür |

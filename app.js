@@ -218,7 +218,7 @@ async function sync(){
   queue.forEach(apply);persist();
   lastSync=Date.now();syncErr='';
  }catch(e){syncErr=(e&&e.message)||String(e)}
- try{renderAll()}catch(e){console.error(e)} // Anzeigefehler sind kein Abgleichfehler
+ try{renderAll()}catch(e){console.error(e)}try{tlxAutoDelay()}catch(e){} // Anzeigefehler sind kein Abgleichfehler
  syncing=false;showSync();
  if(!syncErr){purgeOld();if(typeof tlxImpRun==='function')setTimeout(tlxImpRun,1500)}
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
@@ -262,7 +262,7 @@ function setUser(u){
  $('#login').hidden=true;
  if(ls.get(K.owner,null)!==u.id){setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();encForget();ls.set(K.owner,u.id);persist()}
  else setAll(ls.get(K.list,[]),ls.get(K.docs,[]));
- loaded=true;renderAll();purgeOld();
+ loaded=true;renderAll();purgeOld();setTimeout(takeShare,500);setTimeout(()=>{try{tlxAutoDelay()}catch(e){}},800);
  if(prev!==u.id||!u.offline)sync();
  dekReady.then(()=>{if(encMig.length)encMigrate()});
 }
@@ -646,6 +646,7 @@ const fold=(key,cls,title,sub,inner)=>{const o=!!openBox[key];return`<section cl
 // Countdown jede Minute auffrischen
 setInterval(()=>{if($('#v-tickets').classList.contains('on')&&!document.hidden)renderTickets()},60000);
 function renderTickets(){
+ try{renderRemind()}catch(e){console.error(e)}
  const td=today();
  const by=k=>tickets.filter(t=>shown(t).k===k);
  const up=by('up'),ask=by('ask').sort(asc),no=by('no');
@@ -1165,6 +1166,7 @@ $('#expZip').addEventListener('click',async()=>{
   m.textContent='Fertig: '+allT.filter(t=>!t.deleted).length+' Tickets, '+allD.filter(d=>!d.deleted).length+' Dokumente und '+entries.length+' Dateien ('+fmtSize(zip.size)+').'+
    (missing.length?' Nicht dabei, weil ohne Internet nicht abrufbar: '+missing.length+' Datei(en). Versuch es online noch einmal.':'');
   if(missing.length)m.style.color='var(--c-warn)';
+  ls.set('zt.lastBackup',Date.now());
  }catch(e){m.style.color='';m.textContent='Hat nicht geklappt: '+(e.message||e)}
  backupBusy=false;btn.disabled=false;
 });
@@ -1546,7 +1548,7 @@ async function tlxFetch(manual){
   const r=await fetch(TLX_API+encodeURIComponent(tlxTok),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||!j||j.error){const m=j&&j.error?String(j.error):'';tlxErr=/token|user/i.test(m)?'Travelynx kennt diesen Token nicht. Erzeuge dort einen neuen Status-Token und trag ihn hier ein.':m?'Travelynx meldet: '+m:'Travelynx antwortet nicht ('+r.status+').';tlxSt=null}
-  else{tlxErr='';tlxSt=j;tlxAt=Date.now();if(j.checkedIn){tlxFail='';if(tlxProg&&tlxProg.state==='fail')tlxProg=null}tlxRemember(tlxJourney(j))}
+  else{tlxErr='';tlxSt=j;tlxAt=Date.now();if(j.checkedIn){tlxFail='';if(tlxProg&&tlxProg.state==='fail')tlxProg=null}tlxRemember(tlxJourney(j));try{tlxAutoDelay()}catch(e){console.error(e)}}
  }catch(e){tlxErr='Travelynx ist gerade nicht erreichbar.'}
  tlxBusy=false;
  if(manual)toast(tlxErr||'Travelynx aktualisiert.');
@@ -1976,4 +1978,86 @@ renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- Automatisch: Verspätung von Travelynx, Erinnerungen, Ticket per „Teilen“ ---------- */
+// Verspätung: Nur bei Tickets, die DU schon auf „Gefahren“ gesetzt hast, trägt die App Ankunft und
+// Verspätung selbst ein. Den Status ändert die App nie von allein.
+function tlxAutoDelay(){
+ if(!store||!tlxTok)return;let n=0,last=null;
+ for(const m of tlxMatches()){
+  if(stateOf(m.t)!=='scanned'||m.t.actArr||(editing&&editing.id===m.t.id))continue;
+  store.save({...m.t,actArr:m.act,arr:m.t.arr||m.plan,delay:m.d?String(m.d):'',updated:Date.now()});
+  tlxDone.push(m.j.key);n++;last=m;
+ }
+ if(n){tlxDone=tlxDone.slice(-200);ls.set('zt.tlxDone',tlxDone);
+  toast(n>1?n+' Ankunftszeiten von Travelynx eingetragen.':'Von Travelynx eingetragen: '+last.t.from+' → '+last.t.to+(last.d?', '+last.d+' Min. Verspätung.':', pünktlich.'))}
+}
+// Im Formular: Wenn du „Gefahren“ wählst, Ankunft von Travelynx vorschlagen (nur leere Felder)
+document.querySelectorAll('#f-state').forEach(x=>x.addEventListener('change',()=>{
+ if(curState()!=='scanned'||!editing||$('#f-actArr').value||typeof tlxMatches!=='function'||!tlxTok)return;
+ const m=tlxMatches().find(x=>x.t.id===editing.id);if(!m)return;
+ $('#f-actArr').value=m.act;if(m.d)$('#f-delay').value=String(m.d);syncDelay();
+ $('#actHint').textContent='Ankunft von Travelynx übernommen – bitte prüfen.';
+}));
+
+// Erinnerungen oben in „Tickets“
+const remDis=()=>ls.get('zt.remDis',{});
+function remSnooze(k,ms){const d=remDis();d[k]=Date.now()+ms;for(const x in d)if(d[x]<Date.now())delete d[x];ls.set('zt.remDis',d)}
+const remOff=k=>(remDis()[k]||0)>Date.now();
+function cinDue(){ // Zug, der in den nächsten 30 Min. abfährt (oder vor bis zu 20 Min. abgefahren ist)
+ if(!(tlxTrav||tlxTok)||(tlxSt&&tlxSt.checkedIn))return null;
+ const now=Date.now();
+ for(const t of tickets){
+  if(stateOf(t)==='unused'||!t.date||Math.abs(pd(t.date)-now)>2*864e5)continue;
+  const L=impLegs(t);
+  for(let i=0;i<L.length;i++){const l=L[i];if(!l.depTs||!parseTrain(l.train))continue;
+   const key='cin|'+t.id+'|'+i;if(remOff(key)||tlxLog.some(j=>tlxSameLeg(j,t,l)))continue;
+   if(now>=l.depTs-30*6e4&&now<=l.depTs+20*6e4)return{t,l,i,key};}
+ }
+ return null;
+}
+function renderRemind(){
+ const box=$('#remind');if(!box)return;const out=[],now=Date.now();
+ // 1. Einchecken
+ const c=cinDue();
+ if(c){const m=Math.round((c.l.depTs-now)/6e4);
+  out.push(`<div class="rem rcin" data-rk="${esc(c.key)}"><span class="ri">🚆</span><div><b>${esc(c.l.train)} · ab ${esc(c.l.from)} ${esc(c.l.dep)}</b><small>${m>0?'fährt in '+m+' Min.':m===0?'fährt jetzt':'sollte vor '+(-m)+' Min. abfahren'} – jetzt bei Travelynx einchecken?</small>
+   <div class="rrow">${tlxTrav?`<button type="button" class="btn pri" data-rcin="${esc(c.t.id)}|${c.i}">Jetzt einchecken</button>`:`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Travelynx öffnen ↗</a>`}<button type="button" class="btn" data-rlater="${esc(c.key)}" data-rms="${24*36e5}">Nicht jetzt</button></div></div></div>`)}
+ // 2. Entschädigung
+ const comp=tickets.filter(t=>stateOf(t)==='scanned'&&!t.comp&&compRate(+t.delay||0)&&compDue(t)&&pd(t.date)>now-365*864e5);
+ if(comp.length&&!remOff('comp')){const sum=comp.reduce((a,t)=>a+compDue(t),0);
+  out.push(`<div class="rem"><span class="ri">💶</span><div><b>Entschädigung noch nicht beantragt</b><small>${comp.length===1?'1 Fahrt':comp.length+' Fahrten'} mit über 60 Min. Verspätung – zusammen ca. ${esc(eur(sum))}. Beantragen geht im DB Navigator unter „Fahrgastrechte“ (bis 1 Jahr nach der Fahrt). Danach im Ticket „Beantragt“ eintragen.</small>
+   <div class="rrow"><button type="button" class="btn pri" data-ropen="${esc(comp[0].id)}">${comp.length>1?'Erste ansehen':'Ansehen'}</button><button type="button" class="btn" data-rlater="comp" data-rms="${7*864e5}">Später</button></div></div></div>`)}
+ // 3. Sicherung
+ const lb=ls.get('zt.lastBackup',0),age=lb?Math.floor((now-lb)/864e5):null;
+ if(tickets.length>=3&&(age==null||age>=30)&&!remOff('backup'))
+  out.push(`<div class="rem"><span class="ri">💾</span><div><b>${age==null?'Noch keine Sicherung':'Letzte Sicherung vor '+age+' Tagen'}</b><small>Eine ZIP-Sicherung mit allen Tickets und Dateien – falls mal etwas schiefgeht.</small>
+   <div class="rrow"><button type="button" class="btn pri" data-rbackup>Jetzt sichern</button><button type="button" class="btn" data-rlater="backup" data-rms="${14*864e5}">Später</button></div></div></div>`);
+ const h=out.join('');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}
+}
+$('#remind').addEventListener('click',async e=>{
+ const l=e.target.closest('[data-rlater]');
+ if(l){remSnooze(l.dataset.rlater,+l.dataset.rms);renderRemind();return}
+ const o=e.target.closest('[data-ropen]');if(o){showTicket({id:o.dataset.ropen});return}
+ if(e.target.closest('[data-rbackup]')){go('einstellungen');setTimeout(()=>{const d=$('#expZip').closest('details');if(d)d.open=true;$('#expZip').scrollIntoView({block:'center'})},80);return}
+ const c=e.target.closest('[data-rcin]');
+ if(c){const[id,i]=c.dataset.rcin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const lg=legs(t)[+i],tr=parseTrain(lg&&lg.train);if(!tr)return;
+  go('travelynx');await tlxTravel({action:'checkin',train:tr,fromStation:lg.from,toStation:lg.to},'Eingecheckt in '+lg.train+'.');renderRemind()}
+});
+setInterval(()=>{if(!document.hidden)try{renderRemind()}catch(e){}},30000);
+
+// Ticket-PDF über „Teilen“ (Android): Der Service Worker legt die Datei kurz ab, hier wird sie eingelesen.
+let shareBusy=false;
+async function takeShare(){
+ if(shareBusy||!('caches' in window)||!store||!loaded)return;shareBusy=true;
+ try{
+  const c=await caches.open('zt-share'),r=await c.match('shared');if(!r)return;
+  await c.delete('shared');
+  const b=await r.blob(),name=decodeURIComponent(r.headers.get('X-Name')||'ticket.pdf');
+  if(location.search)history.replaceState(null,'',location.pathname+location.hash);
+  editing=null;go('neu');await importPdf(new File([b],name,{type:b.type||'application/pdf'}));
+ }catch(e){console.error(e)}finally{shareBusy=false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(takeShare,300)});
+
 }
