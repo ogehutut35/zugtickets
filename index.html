@@ -1029,13 +1029,19 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
    </div>
    <details class="box hidbox">
     <summary><h3>Daten sichern</h3><i>›</i></summary>
-    <p>Kopiert alle Tickets als Text. Füge ihn z. B. in eine Notiz oder Mail ein.</p>
+    <p><b>Vollständige Sicherung:</b> eine ZIP-Datei mit allen Tickets, Dokumenten, dem Papierkorb und allen Dateien (PDFs, Fotos). Du kannst sie auch am Computer öffnen.</p>
+    <p class="hint2">Die Sicherung ist <b>nicht verschlüsselt</b>. Bewahre sie sicher auf, z. B. auf einem USB-Stick oder in einem verschlüsselten Ordner.</p>
+    <button class="btn pri" type="button" id="expZip">Vollständige Sicherung herunterladen</button>
+    <p class="hint2" style="margin-top:14px">Nur die Tickets als Text kopieren (ohne Dateien), z. B. für eine Notiz:</p>
     <button class="btn" type="button" id="exp">Alle Tickets kopieren</button>
     <p class="err" id="expMsg" style="color:var(--mut)"></p>
    </details>
    <details class="box hidbox">
     <summary><h3>Daten wiederherstellen</h3><i>›</i></summary>
-    <p>Kopierten Text hier einfügen. Vorhandene Tickets bleiben erhalten.</p>
+    <p><b>Vollständige Sicherung einlesen:</b> Wähle die ZIP-Datei aus. Fehlende Einträge und Dateien werden ergänzt, nichts wird gelöscht.</p>
+    <input type="file" id="impZip" accept=".zip,application/zip" hidden>
+    <button class="btn pri" type="button" id="impZipBtn">Sicherung (.zip) auswählen</button>
+    <p class="hint2" style="margin-top:14px">Oder kopierten Text hier einfügen. Vorhandene Tickets bleiben erhalten.</p>
     <textarea id="impTxt" aria-label="Importtext"></textarea>
     <div class="stack"><button class="btn" type="button" id="imp">Importieren</button></div>
     <p class="err" id="impMsg"></p>
@@ -1095,6 +1101,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>

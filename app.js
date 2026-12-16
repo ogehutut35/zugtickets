@@ -914,6 +914,105 @@ $('#imp').addEventListener('click',async()=>{
  for(const t of ok)await store.save(t);
  m.style.color='var(--ok)';m.textContent=ok.length+' Tickets importiert.';$('#impTxt').value='';
 });
+/* ---------- Vollständige Sicherung (ZIP mit Tickets, Dokumenten und allen Dateien) ----------
+ Einfaches ZIP ohne Kompression (PDFs und Fotos sind schon komprimiert). Lässt sich auch am Computer öffnen.
+ Inhalt: zugtickets.json (Tickets, Dokumente, Papierkorb, Dateiliste) und dateien/<pfad>. Die Sicherung ist unverschlüsselt. */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipDate(d){return{t:(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),d:((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()}}
+async function makeZip(entries){ // entries: [{name, data:Uint8Array}]
+ const parts=[],central=[];let off=0;const{t,d}=zipDate(new Date());
+ for(const e of entries){
+  const nm=te.encode(e.name),crc=crc32(e.data),sz=e.data.length;
+  const h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,t,true);h.setUint16(12,d,true);
+  h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+  parts.push(h.buffer,nm,e.data);
+  const c=new DataView(new ArrayBuffer(46));
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,t,true);c.setUint16(14,d,true);
+  c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  central.push(c.buffer,nm);off+=30+nm.length+sz;
+ }
+ const cs=central.reduce((a,x)=>a+x.byteLength,0),end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...central,end.buffer],{type:'application/zip'});
+}
+async function readZip(file){ // nur ZIPs ohne Kompression (wie von dieser App erzeugt)
+ const tail=new DataView(await file.slice(Math.max(0,file.size-65557)).arrayBuffer());
+ let e=-1;for(let i=tail.byteLength-22;i>=0;i--)if(tail.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('Das ist keine gültige Sicherung (kein ZIP).');
+ const n=tail.getUint16(e+10,true),cs=tail.getUint32(e+12,true),co=tail.getUint32(e+16,true);
+ const cd=new DataView(await file.slice(co,co+cs).arrayBuffer()),out=new Map();let p=0;
+ for(let i=0;i<n;i++){
+  if(cd.getUint32(p,true)!==0x02014b50)throw new Error('Die Sicherung ist beschädigt.');
+  const meth=cd.getUint16(p+10,true),sz=cd.getUint32(p+20,true),nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true),lo=cd.getUint32(p+42,true);
+  const name=td.decode(new Uint8Array(cd.buffer,p+46,nl));p+=46+nl+xl+cl;
+  if(meth!==0)throw new Error('Diese ZIP-Datei ist komprimiert. Nimm bitte die Original-Sicherung aus der App.');
+  const lh=new DataView(await file.slice(lo,lo+30).arrayBuffer()),st=lo+30+lh.getUint16(26,true)+lh.getUint16(28,true);
+  out.set(name,file.slice(st,st+sz));
+ }
+ return out;
+}
+const backupDay=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+let backupBusy=false;
+$('#expZip').addEventListener('click',async()=>{
+ if(backupBusy)return;
+ if(encLocked()){toast('Entsperre die App zuerst mit deinem Verschlüsselungs-Passwort.');return}
+ const m=$('#expMsg'),btn=$('#expZip');m.style.color='var(--mut)';backupBusy=true;btn.disabled=true;
+ try{
+  const paths=allPaths(),meta=new Map(),entries=[],missing=[];
+  allT.forEach(t=>(t.files||[]).forEach(f=>meta.set(f.path,f)));allD.forEach(d=>d.file&&meta.set(d.file.path,d.file));
+  let i=0;
+  for(const path of paths){
+   i++;m.textContent='Dateien werden gesammelt: '+i+' von '+paths.length+' …';
+   try{const b=await getBlob(meta.get(path)||{path});entries.push({name:'dateien/'+path,data:new Uint8Array(await b.arrayBuffer()),type:b.type})}
+   catch(e){missing.push((meta.get(path)||{}).name||path)}
+  }
+  const info={app:'zugtickets',v:1,created:new Date().toISOString(),tickets:allT,documents:allD,
+   files:entries.map(e=>({path:e.name.slice(8),type:e.type||''})),missing};
+  m.textContent='Sicherung wird erstellt …';
+  const zip=await makeZip([{name:'zugtickets.json',data:te.encode(JSON.stringify(info,null,1))},...entries]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(zip);a.download='zugtickets-sicherung-'+backupDay()+'.zip';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  m.textContent='Fertig: '+allT.filter(t=>!t.deleted).length+' Tickets, '+allD.filter(d=>!d.deleted).length+' Dokumente und '+entries.length+' Dateien ('+fmtSize(zip.size)+').'+
+   (missing.length?' Nicht dabei, weil ohne Internet nicht abrufbar: '+missing.length+' Datei(en). Versuch es online noch einmal.':'');
+  if(missing.length)m.style.color='var(--c-warn)';
+ }catch(e){m.style.color='';m.textContent='Hat nicht geklappt: '+(e.message||e)}
+ backupBusy=false;btn.disabled=false;
+});
+$('#impZipBtn').addEventListener('click',()=>$('#impZip').click());
+$('#impZip').addEventListener('change',async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const m=$('#impMsg');m.style.color='';
+ if(encLocked()){m.textContent='Entsperre die App zuerst mit deinem Verschlüsselungs-Passwort.';return}
+ try{
+  m.textContent='Sicherung wird gelesen …';
+  const z=await readZip(file),j=z.get('zugtickets.json');
+  if(!j)throw new Error('In der Datei fehlt zugtickets.json. Ist das eine Sicherung dieser App?');
+  const info=JSON.parse(await j.text());
+  if(info.app!=='zugtickets'||!Array.isArray(info.tickets))throw new Error('Das ist keine Sicherung dieser App.');
+  const types=new Map((info.files||[]).map(f=>[f.path,f.type]));
+  if(!await confirmDlg('Sicherung einlesen?','Vom '+new Date(info.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})+': '+info.tickets.length+' Tickets, '+(info.documents||[]).length+' Dokumente, '+types.size+' Dateien. Fehlende Einträge werden ergänzt, ältere durch neuere ersetzt. Nichts wird gelöscht.','Ja, einlesen'))return;
+  // Dateipfade gehören zum Konto: bei anderem Konto umschreiben
+  const me=(user&&user.id)||'local',map=new Map();
+  const fix=f=>{if(!f||!f.path)return f;const rest=f.path.replace(/^[^/]*\//,'');const np=me+'/'+rest;if(np!==f.path)map.set(f.path,np);return{...f,path:np}};
+  const newer=(have,x)=>!have||(+x.updated||+x.deleted||0)>(+have.updated||+have.deleted||0);
+  let nt=0,nd=0,nf=0;
+  for(const t0 of info.tickets){if(!t0||!t0.id)continue;const t={...t0,files:(t0.files||[]).map(fix)};if(newer(allT.find(x=>x.id===t.id),t)){await store.save(t);nt++}}
+  for(const d0 of info.documents||[]){if(!d0||!d0.id)continue;const d={...d0,file:fix(d0.file)};if(newer(allD.find(x=>x.id===d.id),d)){await docStore.save(d);nd++}}
+  let i=0;
+  for(const [old,type] of types){
+   i++;m.textContent='Dateien werden übernommen: '+i+' von '+types.size+' …';
+   const part=z.get('dateien/'+old);if(!part)continue;
+   const path=map.get(old)||old;
+   if(await idb.get(path))continue;
+   await idb.put(path,new Blob([await part.arrayBuffer()],{type:type||''}));nf++;
+   if(sb&&!uploads.includes(path))uploads.push(path);
+  }
+  persist();renderAll();sync();
+  m.style.color='var(--ok)';m.textContent='Eingelesen: '+nt+' Tickets, '+nd+' Dokumente und '+nf+' Dateien ergänzt oder aktualisiert.';
+ }catch(err){m.style.color='';m.textContent='Hat nicht geklappt: '+(err.message||err)}
+});
 let wipeArmed=0;
 $('#wipe').addEventListener('click',async()=>{
  const b=$('#wipe');

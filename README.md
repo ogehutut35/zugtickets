@@ -4,8 +4,11 @@ Eine installierbare Web-App (PWA) für Fernzug-Fahrkarten: Strecke, Datum, Zug, 
 (anstehend, gefahren, nicht benutzt) samt Erstattung.
 Fotos und Dateien lassen sich an Tickets anhängen oder im Bereich „Dokumente“ ablegen.
 Funktioniert offline und gleicht sich über Supabase zwischen Handy und Laptop ab.
-Optional liest die App über den Status-Token von [Travelynx](https://travelynx.de) mit, in welchem Zug du eingecheckt bist,
-und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Ticket zu übernehmen (Mehr → Travelynx; der Token bleibt nur auf dem Gerät).
+Optional zeigt die App im Tab **Travelynx** live, in welchem Zug du bei [Travelynx](https://travelynx.de) eingecheckt bist,
+checkt dich auf Wunsch direkt ein und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Ticket zu übernehmen
+(die Tokens bleiben nur auf dem Gerät).
+
+Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
 
 ## Dateien
 
@@ -17,17 +20,17 @@ und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Tick
 | `supabase.sql` | In Supabase ausführen: legt Tabellen, den privaten Dateispeicher und die Zugriffsregeln an. Kann gefahrlos erneut ausgeführt werden. |
 | `supabase-2fa.sql` | Optional: erzwingt die Zwei-Faktor-Anmeldung auf dem Server. Nur ausführen, wenn du 2FA nutzt (dann in `app.js` `MFA_AN` auf `true` setzen). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
-| `netlify.toml` | Einstellungen für die Veröffentlichung bei Netlify |
+| `netlify.toml` | Alte Einstellungen für Netlify (wird nicht mehr genutzt; die App läuft über GitHub Pages) |
 | `supabase/functions/travelynx/index.ts` | Optional: Vermittler (Supabase Edge Function) zum Ein- und Auschecken bei Travelynx aus der App |
 | `vendor/` | Supabase-Bibliothek (Version 2.120.0), Bahnhofsliste `stations.js` (Stationsdaten der DB Station&Service AG, CC BY 4.0, über das npm-Paket db-stations; dazu die Travelynx-Schreibweisen der Bahnhofsnamen aus Travel-Status-DE-IRIS von Birte Kristina Friesel, Lizenz wie Perl) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
 ## Einrichten
 
-1. **Netlify:** „Add new site“ → „Import an existing project“ → GitHub → `zugtickets`.
-   Es gibt nichts zu bauen; die Einstellungen kommen aus `netlify.toml`.
+1. **GitHub Pages:** Repo → Settings → Pages → „Deploy from a branch“ → Branch `main`, Ordner `/ (root)`.
+   Es gibt nichts zu bauen. Die App ist danach unter `https://<name>.github.io/zugtickets/` erreichbar.
 2. **Supabase:** Neues Projekt anlegen → „SQL Editor“ → Inhalt von `supabase.sql` einfügen → „Run“.
-3. **Supabase → Authentication → URL Configuration:** Bei „Site URL“ die Netlify-Adresse eintragen
-   (damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
+3. **Supabase → Authentication → URL Configuration:** Bei „Site URL“ die Adresse der App eintragen
+   (die GitHub-Pages-Adresse, damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
 4. **`config.js`:** Projekt-URL und den `anon`/`publishable` Key eintragen
    (Supabase → Project Settings → API). Niemals den `service_role`/`secret` Key.
 
@@ -35,8 +38,9 @@ Ohne Eintrag in `config.js` speichert die App nur auf dem jeweiligen Gerät.
 
 ## Aufs Handy
 
-Netlify-Adresse öffnen, dann
+Adresse der App öffnen, dann
 - **Android (Chrome):** Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“
+- **Android (Firefox):** Menü → „Zum Startbildschirm hinzufügen“
 - **iPhone (Safari):** Teilen → „Zum Home-Bildschirm“
 
 ## Optional: Bei Travelynx aus der App einchecken
@@ -49,7 +53,9 @@ kann nur einchecken, Ziel ändern/auschecken und rückgängig machen und speiche
 2. Name: `travelynx` (genau so). Den Inhalt von `supabase/functions/travelynx/index.ts` einfügen → **Deploy**.
 3. In den Einstellungen der Funktion **„Verify JWT“ / „Enforce JWT verification“ ausschalten**
    (die Funktion prüft die Anmeldung selbst; sonst scheitert die Rückfrage des Browsers).
-4. Bei travelynx.de → Konto → API einen **Travel-Token** erzeugen und in der App unter Travelynx → „Einchecken aus der App“ speichern.
+4. Bei travelynx.de → Konto → API einen **Travel-Token** erzeugen und in der App im Tab Travelynx → „Einchecken aus der App“ speichern.
+
+Bahnhofsnamen übersetzt die App vor dem Senden in die Schreibweise, die Travelynx erwartet (z. B. „Frankfurt (Main) Hbf“ → „Frankfurt(Main)Hbf“).
 
 Läuft die App unter einer anderen Adresse als `https://ogehutut35.github.io`, diese oben in `ALLOWED_ORIGINS` ergänzen.
 
@@ -62,3 +68,9 @@ Unter **Mehr → Verschlüsselung** lässt sich einschalten, dass Tickets, Dokum
 - Auf einem neuen Gerät fragt die App nach dem Login einmal nach dem Verschlüsselungs-Passwort.
 - **Ohne Passwort und ohne Wiederherstellungs-Schlüssel sind die Online-Daten nicht mehr lesbar.** Es gibt bewusst keinen Weg über E-Mail oder Server.
 - Sichtbar bleibt für Supabase nur, dass es Einträge gibt, wie viele, wie groß und wann sie geändert wurden.
+
+## Sichern und wiederherstellen
+
+Unter **Mehr → Daten sichern** lädt „Vollständige Sicherung herunterladen“ eine ZIP-Datei herunter: `zugtickets.json` (Tickets, Dokumente, Papierkorb) und alle Dateien im Ordner `dateien/`. Die ZIP-Datei ist **nicht verschlüsselt** und lässt sich auch am Computer öffnen.
+
+Unter **Mehr → Daten wiederherstellen** liest „Sicherung (.zip) auswählen“ sie wieder ein. Fehlende Einträge und Dateien werden ergänzt, ältere durch neuere ersetzt, nichts wird gelöscht. Das funktioniert auch mit einem anderen Konto.
