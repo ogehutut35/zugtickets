@@ -746,6 +746,10 @@ details.hid .btn{margin-top:6px}
 .tlxprog .pg-wait{opacity:.55}
 .tlxprog .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc-hi);animation:tlxspin .8s linear infinite}
 @keyframes tlxspin{to{transform:rotate(360deg)}}
+#fromL{position:relative}
+.swap{position:absolute;right:-20px;bottom:9px;z-index:2;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px/1 sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px var(--sh)}
+.swap.spun{animation:swapspin .35s ease-out}@keyframes swapspin{from{transform:rotate(-180deg)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.swap.spun{animation:none}}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -843,7 +847,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
       <label class="btn pri" id="pdfImpBtn">📄 Ticket aus PDF einlesen<input id="pdfIn" type="file" accept="application/pdf,.pdf" hidden></label>
       <p class="pdfmsg" id="pdfMsg">Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.</p>
      </div>
-     <label>Von<input id="f-from" required autocomplete="off" data-st placeholder="z. B. Köln Hbf"></label>
+     <label id="fromL" for="f-from">Von<button type="button" id="swapFT" class="swap" aria-label="Von und Nach tauschen" title="Von und Nach tauschen">⇄</button><input id="f-from" required autocomplete="off" data-st placeholder="z. B. Köln Hbf"></label>
      <label>Nach<input id="f-to" required autocomplete="off" data-st placeholder="z. B. Berlin Hbf"></label>
      <label class="mfull">Datum<input id="f-date" type="date" required></label>
      <label>Abfahrt<input id="f-time" type="time"></label>
@@ -1137,6 +1141,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 </body>
 </html>

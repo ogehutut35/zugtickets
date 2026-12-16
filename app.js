@@ -540,8 +540,15 @@ $('#vDel').addEventListener('click',async()=>{
 
 /* ---------- Navigation ---------- */
 const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
+let curView='',leaveOk=false,asking=false;
 function route(){
  let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}if(!VIEWS[v])v='tickets';
+ // Formular mit ungespeicherten Eingaben verlassen? Erst nachfragen.
+ if(curView==='neu'&&v!=='neu'&&!leaveOk&&formDirty()){
+  const target=location.hash;history.replaceState(null,'','#neu');
+  if(!asking){asking=true;askLeave().then(ok=>{asking=false;if(ok){leaveOk=true;location.hash=target}})}
+  return}
+ leaveOk=false;curView=v;
  if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
@@ -556,8 +563,9 @@ function route(){
 }
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
-$('#tbBtn').addEventListener('click',()=>{
+$('#tbBtn').addEventListener('click',async()=>{
  if(location.hash==='#dokumente')return go('einstellungen');
+ if(location.hash==='#neu'&&formDirty()){if(!await askLeave())return;leaveOk=true}
  if(!editing&&location.hash.startsWith('#t/')){const t=detailT();if(t&&t.deleted)return goTrash()}
  const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
 function goTrash(){go('einstellungen');setTimeout(()=>$('#trashTitle').scrollIntoView({block:'start'}),50)}
@@ -846,9 +854,17 @@ function renderVia(){
  $('#trainL').firstChild.textContent=formVia.length?'Erster Zug':'Zug';
  $('#viaAdd').textContent=formVia.length?'+ Weiteren Umstieg hinzufügen':'+ Umstieg hinzufügen';
 }
+$('#swapFT').addEventListener('click',()=>{const a=$('#f-from'),b=$('#f-to');[a.value,b.value]=[b.value,a.value];const sw=$('#swapFT');sw.classList.remove('spun');void sw.offsetWidth;sw.classList.add('spun')});
 $('#viaAdd').addEventListener('click',()=>{formVia=readVia();formVia.push({});renderVia();const r=[...document.querySelectorAll('#viaList .via')].pop();r.querySelector('[data-k=st]').focus()});
 $('#viaList').addEventListener('click',e=>{const b=e.target.closest('[data-vrm]');if(!b)return;formVia=readVia();formVia.splice(+b.dataset.vrm,1);renderVia()});
 $('#viaList').addEventListener('input',e=>{const r=e.target.closest('.via');if(r)viaHint(r)});
+/* Ungespeicherte Eingaben erkennen */
+let formSnapV='';
+function formSnap(){return JSON.stringify([[...$('#frm').querySelectorAll('input,select,textarea')].filter(e=>e.type!=='file').map(e=>e.type==='checkbox'||e.type==='radio'?e.checked:e.value),formFiles.map(f=>f.id),formPax,formWho])}
+function formClean(){formSnapV=formSnap()}
+const formDirty=()=>curView==='neu'&&!!formSnapV&&formSnap()!==formSnapV;
+const askLeave=()=>confirmDlg(editing?'Änderungen verwerfen?':'Eingaben verwerfen?',editing?'Du hast das Ticket geändert, aber noch nicht gespeichert.':'Das neue Ticket ist noch nicht gespeichert.','Ja, verwerfen');
+window.addEventListener('beforeunload',e=>{if(formDirty()){e.preventDefault();e.returnValue=''}});
 function fillForm(t){
  document.querySelectorAll('#frm option[data-tmp]').forEach(o=>o.remove());
  formFiles=t&&t.files?t.files.slice():[];addedNow=[];removedNow=[];renderFormFiles();
@@ -862,7 +878,7 @@ function fillForm(t){
  const s=t?stateOf(t):'open';document.querySelectorAll('input[name=state]').forEach(r=>r.checked=r.value===s);syncRef();
  $('#ferr').textContent='';$('#delBtn').hidden=!t;
  $('#saveBtn').textContent=t?'Änderungen speichern':'Ticket speichern';
- $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();
+ $('#pdfImp').hidden=!!t;if(!t){pendingRet=null;pdfMsg('Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.')}trainHint();formClean();
 }
 $('#frm').addEventListener('submit',async e=>{
  e.preventDefault();if(!store)return;
@@ -872,7 +888,7 @@ $('#frm').addEventListener('submit',async e=>{
  v.delay=v.delay===''?'':Math.max(0,parseInt(v.delay,10)||0);
  if(Number.isNaN(v.price)||Number.isNaN(v.refAmt)||Number.isNaN(v.compAmt)){$('#ferr').textContent='Ein Betrag ist keine Zahl.';return}
  const t=withState({...(editing||{}),...v,zb:$('#f-zb').checked,via:readVia().filter(v=>v.st),who:formWho,whoName:formWho==='other'?$('#f-whoName').value.trim():'',pax:formPax.concat($('#f-pax').value.trim()?[$('#f-pax').value.trim()]:[]),files:formFiles.slice(),id:editing?editing.id:uid(),created:editing?.created||Date.now()},curState());
- try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];const wasEdit=!!editing;editing=null;
+ try{await store.save(t);removeFiles(removedNow);addedNow=[];removedNow=[];formClean();const wasEdit=!!editing;editing=null;
   const pr=!wasEdit&&pendingRet;pendingRet=null;
   if(pr){go('neu');fillForm(null);applyTrip(pr.trip,pr.r,pr.price);try{const f=await addFile(pr.file);formFiles.push(f);addedNow.push(f);renderFormFiles()}catch(e){}
    pdfMsg('Hinfahrt gespeichert. Jetzt die Rückfahrt prüfen und speichern (das PDF ist wieder angehängt).','ok');scrollTo(0,0);toast('Hinfahrt gespeichert – jetzt die Rückfahrt.');return}
@@ -880,7 +896,7 @@ $('#frm').addEventListener('submit',async e=>{
  catch(err){$('#ferr').textContent='Speichern fehlgeschlagen: '+(err&&err.message||err)}
 });
 $('#delBtn').addEventListener('click',()=>{
- if(!editing)return;const t=editing;dropUnsaved();toTrash('tickets',[t]);editing=null;go('tickets');
+ if(!editing)return;const t=editing;formClean();dropUnsaved();toTrash('tickets',[t]);editing=null;go('tickets');
  toast('Ticket '+t.from+' → '+t.to+' liegt jetzt im Papierkorb.',true);
 });
 
