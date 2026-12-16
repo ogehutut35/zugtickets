@@ -8,7 +8,7 @@ Optional zeigt die App im Tab **Travelynx** live, in welchem Zug du bei [Travely
 checkt dich auf Wunsch direkt ein und schlägt nach der Fahrt vor, echte Ankunft und Verspätung ins passende Ticket zu übernehmen
 (die Tokens bleiben nur auf dem Gerät).
 
-Die App läuft über **Cloudflare** (Workers mit statischen Dateien, Einstellungen in `wrangler.jsonc`, `.assetsignore` und `_headers`): https://zugtickets.tisoschi.workers.dev/
+Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
 
 ## Dateien
 
@@ -20,17 +20,17 @@ Die App läuft über **Cloudflare** (Workers mit statischen Dateien, Einstellung
 | `supabase.sql` | In Supabase ausführen: legt Tabellen, den privaten Dateispeicher und die Zugriffsregeln an. Kann gefahrlos erneut ausgeführt werden. |
 | `supabase-2fa.sql` | Optional: erzwingt die Zwei-Faktor-Anmeldung auf dem Server. Nur ausführen, wenn du 2FA nutzt (dann in `app.js` `MFA_AN` auf `true` setzen). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
-| `netlify.toml` | Alte Einstellungen für Netlify (wird nicht genutzt; die App läuft über Cloudflare) |
+| `netlify.toml` | Alte Einstellungen für Netlify (wird nicht genutzt; die App läuft über GitHub Pages) |
 | `supabase/functions/travelynx/index.ts` | Optional: Vermittler (Supabase Edge Function) zum Ein- und Auschecken bei Travelynx aus der App |
 | `vendor/` | Supabase-Bibliothek (Version 2.120.0), Bahnhofsliste `stations.js` (Stationsdaten der DB Station&Service AG, CC BY 4.0, über das npm-Paket db-stations; dazu die Travelynx-Schreibweisen der Bahnhofsnamen aus Travel-Status-DE-IRIS von Birte Kristina Friesel, Lizenz wie Perl) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
 ## Einrichten
 
-1. **Cloudflare:** dash.cloudflare.com → Workers & Pages → Erstellen → Repo verbinden → Project name `zugtickets`, Build command leer, Deploy command `npx wrangler deploy`.
-   Es gibt nichts zu bauen. Jeder Push auf `main` wird automatisch veröffentlicht (kostenloser Tarif: 3.000 Build-Minuten pro Monat, Aufrufe unbegrenzt).
+1. **GitHub Pages:** Repo → Settings → Pages → „Deploy from a branch“ → Branch `main`, Ordner `/ (root)`.
+   Es gibt nichts zu bauen. Die App ist danach unter `https://<name>.github.io/zugtickets/` erreichbar.
 2. **Supabase:** Neues Projekt anlegen → „SQL Editor“ → Inhalt von `supabase.sql` einfügen → „Run“.
 3. **Supabase → Authentication → URL Configuration:** Bei „Site URL“ die Adresse der App eintragen
-   (die Cloudflare-Adresse, damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
+   (die GitHub-Pages-Adresse, damit der Bestätigungslink in der Anmelde-Mail auf die App zeigt).
 4. **`config.js`:** Projekt-URL und den `anon`/`publishable` Key eintragen
    (Supabase → Project Settings → API). Niemals den `service_role`/`secret` Key.
 
