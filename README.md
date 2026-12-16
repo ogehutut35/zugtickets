@@ -20,7 +20,7 @@ Die App läuft über **Cloudflare** (Workers mit statischen Dateien, Einstellung
 | `supabase.sql` | In Supabase ausführen: legt Tabellen, den privaten Dateispeicher und die Zugriffsregeln an. Kann gefahrlos erneut ausgeführt werden. |
 | `supabase-2fa.sql` | Optional: erzwingt die Zwei-Faktor-Anmeldung auf dem Server. Nur ausführen, wenn du 2FA nutzt (dann in `app.js` `MFA_AN` auf `true` setzen). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installieren aufs Handy und Offline-Modus |
-| `netlify.toml` | Alte Einstellungen für Netlify (wird nicht mehr genutzt; die App läuft über GitHub Pages) |
+| `netlify.toml` | Alte Einstellungen für Netlify (wird nicht genutzt; die App läuft über Cloudflare) |
 | `supabase/functions/travelynx/index.ts` | Optional: Vermittler (Supabase Edge Function) zum Ein- und Auschecken bei Travelynx aus der App |
 | `vendor/` | Supabase-Bibliothek (Version 2.120.0), Bahnhofsliste `stations.js` (Stationsdaten der DB Station&Service AG, CC BY 4.0, über das npm-Paket db-stations; dazu die Travelynx-Schreibweisen der Bahnhofsnamen aus Travel-Status-DE-IRIS von Birte Kristina Friesel, Lizenz wie Perl) und pdf.js (für die PDF-Anzeige, Apache-2.0), lokal mitgeliefert, damit die App offline startet |
 
