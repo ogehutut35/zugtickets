@@ -760,6 +760,9 @@ label.vpaid{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;c
 .rem .ri{font-size:22px;line-height:1}.rem>div{flex:1;min-width:0}.rem b{display:block;font-size:15px}.rem small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:2px}
 .rem.rcin{border:2px solid var(--red)}
 .rrow{display:flex;gap:8px;margin-top:10px}.rrow .btn{flex:1;min-height:40px;font-size:14px;padding:0 10px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.imppick{display:grid;gap:8px;margin-top:8px;background:var(--soft);border-radius:14px;padding:12px}.imppick .hint2{margin:0}
+.ipall{display:flex;gap:8px}.ipall .btn{flex:1;min-height:36px;font-size:14px}.iplist{display:grid;gap:8px;max-height:320px;overflow:auto;padding:2px}
+.iplist small{font-size:11px;font-weight:600;color:var(--mut)}.imppick .btn[disabled]{opacity:.5}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -978,6 +981,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
       <div id="tlxImpOn" hidden>
        <p class="hint2" id="tlxImpInfo"></p>
        <button class="btn" type="button" id="tlxImpOld" hidden></button>
+       <div class="imppick" id="tlxImpPick" hidden></div>
       </div>
      </div>
      <details class="hid tokman">
@@ -1154,6 +1158,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>

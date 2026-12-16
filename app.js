@@ -1381,7 +1381,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#main').addEventListener('scroll',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)},{passive:true});
 window.addEventListener('resize',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)});
-function renderAll(){renderTickets();if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
+function renderAll(){renderTickets();if(typeof renderTlxImp==='function')try{renderTlxImp()}catch(e){}if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
 
 /* ---------- Verschlüsselung: Einrichten, Entsperren, Passwort ändern ---------- */
 function renderEnc(){
@@ -1822,7 +1822,8 @@ function tlxSameLeg(j,t,l){
  const tr=parseTrain(l.train);return!!tr&&trKey(j.train)===trKey(tr.type+tr.no)&&(sameSt(j.from,l.from)||sameSt(j.to,l.to));
 }
 function impNeeded(t){
- if(t.deleted||stateOf(t)!=='scanned'||!tlxImpSince||t.date<tlxImpSince)return false;
+ if(t.deleted||stateOf(t)!=='scanned'||!tlxImpSince)return false;
+ if(t.date<tlxImpSince&&!t.tlxImp)return false; // ältere Fahrten nur, wenn du sie ausgewählt hast
  if(editing&&editing.id===t.id)return false;
  const s=t.tlxImp;
  if(s&&(s.done||s.skip))return false;
@@ -1832,12 +1833,13 @@ function impNeeded(t){
  return t.date<today();
 }
 const impFailed=()=>tlxImpTok?tickets.filter(t=>t.tlxImp&&t.tlxImp.err&&!t.tlxImp.done&&!t.tlxImp.skip):[];
-const impOld=()=>tlxImpTok?tickets.filter(t=>!t.deleted&&stateOf(t)==='scanned'&&t.date<tlxImpSince&&!(t.tlxImp&&(t.tlxImp.done||t.tlxImp.skip))):[];
+const impOld=()=>tlxImpTok?tickets.filter(t=>!t.deleted&&stateOf(t)==='scanned'&&t.date<tlxImpSince&&!t.tlxImp).sort((a,b)=>-asc(a,b)):[];
 function tlxImpLabel(t){
  const s=t.tlxImp;if(!s)return'';
  if(s.done)return Object.values(s.legs||{}).every(v=>v==='checkin')?'eingecheckt ✓':'eingetragen ✓';
  if(s.skip)return'nicht eintragen';
  if(s.err)return'<span class="late">nicht eingetragen</span>';
+ if(s.want)return'wird eingetragen …';
  return'';
 }
 async function tlxCall(body,token){
@@ -1916,7 +1918,7 @@ function renderTlxImp(){
  if(!on)return;
  const n=tickets.filter(t=>t.tlxImp&&t.tlxImp.done&&Object.values(t.tlxImp.legs||{}).some(v=>v!=='checkin')).length,old=impOld().length;
  $('#tlxImpInfo').innerHTML=`<b>Eingeschaltet</b> für Fahrten ab ${esc(fmtD(tlxImpSince))}. Jede Fahrt mit Status „Gefahren“ wird etwa 30 Minuten nach der Ankunft eingetragen.`+(n?` Bisher eingetragen: ${n}.`:'')+(sb?'':' <b>Dafür muss die App mit Supabase verbunden sein.</b>');
- const ob=$('#tlxImpOld');ob.hidden=!old;ob.textContent=`Ältere gefahrene Fahrten auch eintragen (${old})`;
+ const ob=$('#tlxImpOld');ob.hidden=!old;ob.textContent=`Ältere gefahrene Fahrten auswählen (${old})`;if(!old)$('#tlxImpPick').hidden=true;else if(!$('#tlxImpPick').hidden)renderImpPick();
 }
 $('#tlxImpSave').addEventListener('click',()=>{
  const v=$('#tlxImpTok').value.trim();
@@ -1925,12 +1927,34 @@ $('#tlxImpSave').addEventListener('click',()=>{
  tlxImpTok=v;ls.set('zt.tlxImp',v);if(!tlxImpSince){tlxImpSince=today();ls.set('zt.tlxImpSince',tlxImpSince)}
  $('#tlxImpTok').value='';renderTlxImp();renderTickets();toast('Automatisches Eintragen ist eingeschaltet.');tlxImpRun(true);
 });
-$('#tlxImpOld').addEventListener('click',async()=>{
- const old=impOld();if(!old.length)return;
- if(!await confirmDlg('Ältere Fahrten eintragen?',old.length+' gefahrene Fahrten vor dem '+fmtD(tlxImpSince)+' werden bei Travelynx eingetragen. Fahrten, die du dort schon von Hand eingetragen oder eingecheckt hast, könnten danach doppelt vorkommen.','Ja, eintragen'))return;
- tlxImpSince=old.reduce((a,t)=>t.date<a?t.date:a,tlxImpSince);ls.set('zt.tlxImpSince',tlxImpSince);
- renderTlxImp();toast('Wird eingetragen …');
- for(let i=0;i<20&&tickets.some(impNeeded);i++){await tlxImpRun(true);if(tlxImpWarn)break}
+// Ältere Fahrten: selbst auswählen, welche bei Travelynx eingetragen werden
+let impSel=new Set();
+function renderImpPick(){
+ const old=impOld(),box=$('#tlxImpPick');for(const id of [...impSel])if(!old.some(t=>t.id===id))impSel.delete(id);
+ box.innerHTML=`<p class="hint2">Diese Fahrten hast du als „Gefahren“ markiert, sie liegen aber vor dem ${esc(fmtD(tlxImpSince))}. Hake nur die an, die noch <b>nicht</b> bei Travelynx stehen – sonst sind sie dort doppelt.</p>
+  <div class="ipall"><button type="button" class="btn" data-ipall="1">Alle</button><button type="button" class="btn" data-ipall="0">Keine</button></div>
+  <div class="iplist">${old.map(t=>`<label class="pdfleg"><input type="checkbox" data-ip="${esc(t.id)}"${impSel.has(t.id)?' checked':''}><span><b>${esc(fmtD(t.date))}</b> · ${esc(t.from)} → ${esc(t.to)}${t.train?' · '+esc(t.train):''}${viaList(t).length?' <small>'+viaList(t).length+' Umstieg'+(viaList(t).length>1?'e':'')+'</small>':''}</span></label>`).join('')}</div>
+  <button type="button" class="btn pri" data-ipgo${impSel.size?'':' disabled'}>${impSel.size?'Ausgewählte eintragen ('+impSel.size+')':'Fahrten auswählen'}</button>
+  <button type="button" class="btn" data-iphide${old.length-impSel.size?'':' disabled'}>${impSel.size?'Nicht ausgewählte':'Alle'} nie eintragen</button>`;
+}
+$('#tlxImpOld').addEventListener('click',()=>{const b=$('#tlxImpPick');b.hidden=!b.hidden;if(!b.hidden)renderImpPick()});
+$('#tlxImpPick').addEventListener('change',e=>{const c=e.target.closest('[data-ip]');if(!c)return;c.checked?impSel.add(c.dataset.ip):impSel.delete(c.dataset.ip);renderImpPick()});
+$('#tlxImpPick').addEventListener('click',async e=>{
+ const a=e.target.closest('[data-ipall]');
+ if(a){impSel=new Set(a.dataset.ipall==='1'?impOld().map(t=>t.id):[]);renderImpPick();return}
+ if(e.target.closest('[data-iphide]')){
+  const rest=impOld().filter(t=>!impSel.has(t.id));if(!rest.length)return;
+  if(!await confirmDlg(rest.length===1?'1 Fahrt nie eintragen?':rest.length+' Fahrten nie eintragen?','Sie werden hier nicht mehr angeboten. Im Ticket steht dann „nicht eintragen“.','Ja'))return;
+  for(const t of rest)await store.save({...t,tlxImp:{skip:true}});
+  renderTlxImp();toast(rest.length===1?'1 Fahrt ausgeblendet.':rest.length+' Fahrten ausgeblendet.');return}
+ if(e.target.closest('[data-ipgo]')){
+  const sel=impOld().filter(t=>impSel.has(t.id));if(!sel.length)return;
+  if(!await confirmDlg(sel.length===1?'1 Fahrt eintragen?':sel.length+' Fahrten eintragen?','Sie werden bei Travelynx eingetragen. Fahrten, die dort schon stehen, wären danach doppelt.','Ja, eintragen'))return;
+  for(const t of sel)await store.save({...t,tlxImp:{want:1}});
+  impSel.clear();renderTlxImp();toast('Wird eingetragen …');
+  for(let i=0;i<20&&tickets.some(impNeeded);i++){await tlxImpRun(true);if(tlxImpWarn)break}
+  renderTlxView();
+ }
 });
 $('#tlxImpDel').addEventListener('click',async()=>{
  if(!await confirmDlg('Import-Token entfernen?','Danach trägt die App gefahrene Fahrten nicht mehr automatisch bei Travelynx ein.','Ja, entfernen'))return;
