@@ -10,6 +10,10 @@ checkt dich auf Wunsch direkt ein und schlägt nach der Fahrt vor, echte Ankunft
 
 Die App läuft über **GitHub Pages**: https://ogehutut35.github.io/zugtickets/
 
+## Ticket aus PDF einlesen
+
+Im Formular „Neues Ticket“ ganz oben: **📄 Ticket aus PDF einlesen**. Die App liest das Bahn-PDF nur auf dem Gerät (pdf.js), füllt Strecke, Datum, Zeiten, Zugnummern, Umstiege, Platz, Preis, Tarif, Klasse, BahnCard und Auftragsnummer aus und hängt das PDF an. Bei Hin- und Rückfahrt in einem PDF wird nach dem Speichern die Rückfahrt als zweites Ticket vorbereitet.
+
 ## Dateien
 
 | Datei | Wofür |

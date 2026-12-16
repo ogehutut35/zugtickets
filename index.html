@@ -294,6 +294,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .fitem{border:0;border-radius:16px;box-shadow:0 1px 2px var(--sh)}
 .th{border-radius:12px}
 .btn{border-radius:16px;border:0;background:var(--card);box-shadow:0 1px 2px var(--sh),0 4px 14px var(--sh)}
+.pdfimp{display:flex;flex-direction:column;gap:6px}.pdfimp .btn{justify-content:center;cursor:pointer}.pdfmsg{margin:0;font-size:13px;color:var(--mut,#888);line-height:1.4}.pdfmsg.ok{color:inherit}.pdfmsg.warn{color:#c0392b}
+#trainHint:empty{display:none}#trainHint{margin:-4px 0 0}
 .btn.addf{background:transparent;box-shadow:none;border:1.5px dashed var(--line)}
 .pri{background:linear-gradient(145deg,var(--acc-hi),var(--acc-lo));color:#fff;box-shadow:0 8px 20px color-mix(in srgb,var(--red) 35%,transparent)}
 /* Dokumente */
@@ -827,21 +829,26 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
   <section class="view" id="v-neu">
    <form id="frm" novalidate>
     <div class="fg">
+     <div class="full pdfimp" id="pdfImp">
+      <label class="btn pri" id="pdfImpBtn">📄 Ticket aus PDF einlesen<input id="pdfIn" type="file" accept="application/pdf,.pdf" hidden></label>
+      <p class="pdfmsg" id="pdfMsg">Wähle das Ticket-PDF der Bahn. Die App liest es nur auf deinem Gerät, füllt das Formular aus und hängt das PDF an. Danach kurz prüfen und speichern.</p>
+     </div>
      <label>Von<input id="f-from" required autocomplete="off" data-st placeholder="z. B. Köln Hbf"></label>
      <label>Nach<input id="f-to" required autocomplete="off" data-st placeholder="z. B. Berlin Hbf"></label>
      <label class="mfull">Datum<input id="f-date" type="date" required></label>
      <label>Abfahrt<input id="f-time" type="time"></label>
      <label>Ankunft<input id="f-arr" type="time"></label>
-     <label id="trainL">Zug<input id="f-train" placeholder="ICE 945"></label>
-     <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
-     <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Super Sparpreis Young</option><option>Sparpreis Young</option><option>Flexpreis</option></select></label>
-     <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
-     <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option></select></label>
-     <label>Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
+     <label id="trainL">Zug<input id="f-train" autocomplete="off" placeholder="ICE 945"></label>
+     <p class="full xhint" id="trainHint"></p>
      <div class="full vias">
       <div id="viaList"></div>
       <button type="button" class="btn addf" id="viaAdd">+ Umstieg hinzufügen</button>
      </div>
+     <label class="full">Wagen / Platz<input id="f-seat" placeholder="Wg. 7, Pl. 54"></label>
+     <label>Preis (€)<input id="f-price" type="text" inputmode="decimal" placeholder="49,90"></label>
+     <label>Tarif<select id="f-tarif"><option value="">– wählen –</option><option>Super Sparpreis</option><option>Sparpreis</option><option>Super Sparpreis Young</option><option>Sparpreis Young</option><option>Flexpreis</option><option>Flexpreis Plus</option></select></label>
+     <label>Klasse<select id="f-cls"><option value="2">2. Klasse</option><option value="1">1. Klasse</option></select></label>
+     <label>BahnCard<select id="f-bc"><option value="">Keine</option><option>BahnCard 25</option><option>BahnCard 50</option></select></label>
      <div class="full people">
       <span class="flabel">Für wen ist das Ticket?</span>
       <div class="seg seg2" id="whoSeg" role="group" aria-label="Für wen ist das Ticket">
@@ -853,7 +860,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
       <div class="chips" id="paxList"></div>
       <div class="paxrow"><input id="f-pax" autocomplete="off" list="dlPpl" placeholder="Name eingeben" aria-label="Mitreisende Person"><button type="button" class="btn" id="paxAdd">+ Hinzufügen</button></div>
      </div>
-     <label class="full">Buchungsnummer<input id="f-book" autocomplete="off"></label>
+     <label class="full">Auftragsnummer<input id="f-book" autocomplete="off" inputmode="numeric" placeholder="steht oben auf dem Ticket"></label>
      <label class="sw full"><span>Zugbindung aufgehoben<small>z. B. wegen Verspätung oder Ausfall</small></span><input id="f-zb" type="checkbox" role="switch"></label>
      <div class="full">
       <span class="flabel">Dateien zum Ticket (Ticket-PDF, Foto, Reservierung …)</span>
@@ -1120,6 +1127,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>
