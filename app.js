@@ -1180,8 +1180,25 @@ function tlxProgTick(){
   if(sec===10)renderTlxView(); // Hinweis „dauert länger“ einblenden
  },1000);
 }
+// Bahnhofsname in die Schreibweise übersetzen, die Travelynx kennt (z. B. „Frankfurt (Main) Hbf“ → „Frankfurt(Main)Hbf“)
+let tlxStIdx=null;
+const tlxFold=x=>String(x||'').toLowerCase().replace(/hauptbahnhof/g,'hbf').replace(/[^a-z0-9äöüß]/g,'');
+const tlxFoldNP=x=>tlxFold(String(x||'').replace(/\([^)]*\)/g,''));
+async function tlxStation(name){
+ const n=String(name||'').trim();if(!n)return n;
+ await loadStations();
+ const D=window.ZT_IRIS||{};if(D[n])return D[n];
+ if(!tlxStIdx){const a=new Map(),b=new Map();
+  for(const {n:l} of stAll||[]){const ir=D[l]||l;
+   for(const k of [l,ir]){if(!a.has(tlxFold(k)))a.set(tlxFold(k),ir);const kn=tlxFoldNP(k);if(!b.has(kn))b.set(kn,ir);else if(b.get(kn)!==ir)b.set(kn,null)}}
+  tlxStIdx={a,b}}
+ return tlxStIdx.a.get(tlxFold(n))||tlxStIdx.b.get(tlxFoldNP(n))||n;
+}
 async function tlxTravel(body,okMsg){
  if(tlxActing)return null;
+ body={...body};
+ if(body.fromStation)body.fromStation=await tlxStation(body.fromStation);
+ if(body.toStation)body.toStation=await tlxStation(body.toStation);
  if(!tlxTrav){toast('Speichere zuerst unten deinen Travel-Token.');return null}
  if(!sb){toast('Dafür muss die App mit Supabase verbunden sein.');return null}
  if(!user||user.offline||!navigator.onLine){toast('Dafür musst du online und angemeldet sein.');return null}
