@@ -1061,7 +1061,7 @@ async function tlxFetch(manual){
   const r=await fetch(TLX_API+encodeURIComponent(tlxTok),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||!j||j.error){const m=j&&j.error?String(j.error):'';tlxErr=/token|user/i.test(m)?'Travelynx kennt diesen Token nicht. Erzeuge dort einen neuen Status-Token und trag ihn hier ein.':m?'Travelynx meldet: '+m:'Travelynx antwortet nicht ('+r.status+').';tlxSt=null}
-  else{tlxErr='';tlxSt=j;tlxAt=Date.now();if(j.checkedIn)tlxFail='';tlxRemember(tlxJourney(j))}
+  else{tlxErr='';tlxSt=j;tlxAt=Date.now();if(j.checkedIn){tlxFail='';if(tlxProg&&tlxProg.state==='fail')tlxProg=null}tlxRemember(tlxJourney(j))}
  }catch(e){tlxErr='Travelynx ist gerade nicht erreichbar.'}
  tlxBusy=false;
  if(manual)toast(tlxErr||'Travelynx aktualisiert.');
@@ -1127,8 +1127,11 @@ function tlxHistHtml(){
    return`<div class="jrow"><b>${esc(j.from)} → ${esc(j.to)}</b><small>${esc(fmtD(ymdOf(new Date(j.dp||j.ap))))}${j.train?' · '+esc(j.train):''} · an ${esc(hmOf(new Date(j.ar||j.ap)))}</small><small class="jt">${esc(st)}</small><span class="jd ${d>=6?'l':'ok'}">${esc(d>0?'+'+d+' Min.':'pünktlich')}</span></div>`}).join('')}</div>`;
 }
 function renderTlxView(){
- const on=!!tlxTok;
+ const on=!!tlxTok,keep={},ids=['cinTrain','cinFrom','cinTo','tlxNewTo'],mo=!!$('#tlxLive .cinm[open]');
+ ids.forEach(k=>{const el=$('#'+k);if(el)keep[k]=el.value});
  $('#tlxLive').innerHTML=on?tlxLiveHtml():'';
+ ids.forEach(k=>{const el=$('#'+k);if(el&&keep[k])el.value=keep[k]});
+ if(mo&&$('#tlxLive .cinm'))$('#tlxLive .cinm').open=true;
  $('#tlxs').innerHTML=on?tlxHtml():'';
  $('#tlxHist').innerHTML=on?tlxHistHtml():'';
  if(on)fitRoute($('#tlxLive .tlxcard'));
@@ -1153,34 +1156,83 @@ function tlxErrDe(e){
  if(/not checked in|nicht eingecheckt/i.test(e))return'Du bist bei Travelynx gerade nicht eingecheckt.';
  return e||'Unbekannter Fehler.';
 }
-function applyTlxStatus(st){if(!st)return;if(st.checkedIn)tlxFail='';tlxSt=st;tlxAt=Date.now();tlxErr='';tlxRemember(tlxJourney(st));renderTlxBox();renderTickets();renderTlxView()}
-let tlxActing=false,tlxFail='';
+function applyTlxStatus(st){if(!st)return;if(st.checkedIn){tlxFail='';if(tlxProg&&tlxProg.state==='fail')tlxProg=null}tlxSt=st;tlxAt=Date.now();tlxErr='';tlxRemember(tlxJourney(st));renderTlxBox();renderTickets();renderTlxView()}
+let tlxActing=false,tlxFail='',tlxProg=null,tlxProgTimer=0;
+const TLX_TIMEOUT=30000;
+// Fortschritt beim Einchecken: zeigt Schritt für Schritt, was gerade passiert
+function tlxProgHtml(){
+ const g=tlxProg;if(!g)return'';
+ const ico={ok:'✓',fail:'✕',run:'',wait:'·'};
+ const sec=Math.max(0,Math.round(((g.end||Date.now())-g.start)/1000));
+ const li=x=>`<li class="pg-${x.s}"><span class="pi">${x.s==='run'?'<i class="spin"></i>':ico[x.s]}</span><span><b>${esc(x.t)}</b>${x.d?`<small>${esc(x.d)}</small>`:''}</span></li>`;
+ const head=g.state==='run'?`Einchecken läuft … <span id="tlxProgT">${sec} s</span>`:g.state==='ok'?'Eingecheckt ✓':'Einchecken hat nicht geklappt';
+ return`<div class="tlxprog pg-${g.state}" role="status" aria-live="polite"><b class="ph">${head}</b>
+  <p class="psent">Gesendet: ${esc(g.sent)}</p><ul>${g.steps.map(li).join('')}</ul>
+  ${g.state==='run'&&sec>=10?`<p class="hint2">Das dauert länger als üblich. Nach ${TLX_TIMEOUT/1000} Sekunden breche ich ab.</p>`:''}
+  ${g.state==='fail'?`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Stattdessen bei Travelynx einchecken ↗</a><p class="hint2">Danach erscheint deine Fahrt hier automatisch, sobald du zurück in die App wechselst.</p><button type="button" class="linkbtn" data-cfx>Hinweis ausblenden</button>`:''}</div>`;
+}
+function tlxProgTick(){
+ clearInterval(tlxProgTimer);
+ tlxProgTimer=setInterval(()=>{
+  if(!tlxProg||tlxProg.state!=='run'){clearInterval(tlxProgTimer);return}
+  const sec=Math.round((Date.now()-tlxProg.start)/1000),el=$('#tlxProgT');
+  if(el)el.textContent=sec+' s';
+  if(sec===10)renderTlxView(); // Hinweis „dauert länger“ einblenden
+ },1000);
+}
 async function tlxTravel(body,okMsg){
  if(tlxActing)return null;
  if(!tlxTrav){toast('Speichere zuerst unten deinen Travel-Token.');return null}
  if(!sb){toast('Dafür muss die App mit Supabase verbunden sein.');return null}
  if(!user||user.offline||!navigator.onLine){toast('Dafür musst du online und angemeldet sein.');return null}
+ const cin=body.action==='checkin';
+ if(cin){
+  const tr=body.train||{};
+  tlxFail='';
+  tlxProg={state:'run',start:Date.now(),end:0,
+   sent:[tr.type+' '+tr.no,'ab '+body.fromStation,body.toStation?'bis '+body.toStation:''].filter(Boolean).join(' · '),
+   steps:[{t:'Online und angemeldet',s:'ok'},{t:'Anfrage läuft: Supabase-Vermittler → Travelynx',s:'run',d:'Travelynx sucht jetzt '+tr.type+' '+tr.no+' in den Abfahrten von '+body.fromStation+'.'}]};
+  renderTlxView();tlxProgTick();
+  const pg=$('#tlxLive .tlxprog');if(pg)pg.scrollIntoView({block:'nearest',behavior:'smooth'});
+ }
  tlxActing=true;document.body.classList.add('tlxbusy');
+ const ac=new AbortController();let timedOut=false;
+ const to=setTimeout(()=>{timedOut=true;ac.abort()},TLX_TIMEOUT);
+ let stage='relay'; // wo es hakt: relay = Supabase/Vermittler, tlx = Travelynx selbst
  try{
-  const {data,error}=await sb.functions.invoke('travelynx',{body:{...body,token:tlxTrav}});
+  const {data,error}=await sb.functions.invoke('travelynx',{body:{...body,token:tlxTrav},signal:ac.signal});
+  if(timedOut)throw new Error('Keine Antwort nach '+TLX_TIMEOUT/1000+' Sekunden. Supabase oder Travelynx reagiert gerade nicht.');
   if(error){let msg='';try{msg=(await error.context.json()).error}catch(e){}
+   if(msg&&/travelynx/i.test(msg))stage='tlx';
    if(!msg)msg=/FunctionsFetchError|FunctionsRelayError/.test(error.name)||/404|not found|Failed to send/i.test(error.message||'')?'Der Vermittler „travelynx“ bei Supabase antwortet nicht. Ist er eingerichtet?':error.message;
    throw new Error(msg)}
+  stage='tlx';
   if(!data||!data.success){if(data&&data.status)applyTlxStatus(data.status);throw new Error(tlxErrDe(data&&data.error))}
-  tlxFail='';applyTlxStatus(data.status);toast(okMsg);return data;
+  tlxFail='';
+  if(cin){tlxProg.state='ok';tlxProg.end=Date.now();tlxProg.steps=[tlxProg.steps[0],{t:'Supabase-Vermittler erreicht',s:'ok'},{t:'Travelynx hat den Zug gefunden',s:'ok'},{t:'Check-in bestätigt',s:'ok'}];
+   setTimeout(()=>{if(tlxProg&&tlxProg.state==='ok'){tlxProg=null;renderTlxView()}},6000)}
+  applyTlxStatus(data.status);toast(okMsg);return data;
  }catch(e){
-  const m=e.message||String(e);
-  // Beim Einchecken: Ausweg über die Travelynx-Seite anbieten und den echten Stand neu abrufen
-  if(body.action==='checkin'){tlxFail=m;renderTlxView();setTimeout(()=>tlxFetch(),1500)}else toast(m);
+  const m=timedOut?'Keine Antwort nach '+TLX_TIMEOUT/1000+' Sekunden. Supabase oder Travelynx reagiert gerade nicht.':(e.message||String(e));
+  if(cin){
+   tlxFail=m;tlxProg.state='fail';tlxProg.end=Date.now();
+   const sec=Math.round((tlxProg.end-tlxProg.start)/1000)+' s';
+   tlxProg.steps=[tlxProg.steps[0],
+    timedOut?{t:'Keine Antwort',s:'fail',d:m}:
+    stage==='relay'?{t:'Supabase-Vermittler nicht erreicht',s:'fail',d:m}:{t:'Supabase-Vermittler erreicht',s:'ok'},
+    ...(!timedOut&&stage==='tlx'?[{t:'Travelynx hat abgelehnt (nach '+sec+')',s:'fail',d:m}]:[]),
+    {t:'Check-in bestätigt',s:'wait'}];
+   renderTlxView();setTimeout(()=>tlxFetch(),1500)
+  }else toast(m);
   return null}
- finally{tlxActing=false;document.body.classList.remove('tlxbusy')}
+ finally{clearTimeout(to);tlxActing=false;document.body.classList.remove('tlxbusy')}
 }
 // Vorschläge zum Einchecken: Teilstrecken der heutigen Tickets
 function cinHtml(){
  if(!tlxTrav)return'';
  const td=today(),list=tickets.filter(t=>t.date===td&&stateOf(t)==='open').sort(asc);
  const rows=list.flatMap(t=>legs(t).map((l,i)=>({t,l,i})));
- const fail=tlxFail?`<div class="cinfail"><b>Einchecken hat nicht geklappt</b><p>${esc(tlxFail)}</p><a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Stattdessen bei Travelynx einchecken ↗</a><p class="hint2">Danach erscheint deine Fahrt hier automatisch, sobald du zurück in die App wechselst.</p><button type="button" class="linkbtn" data-cfx>Hinweis ausblenden</button></div>`:'';
+ const fail=tlxProg&&tlxProg.state!=='ok'?tlxProgHtml():tlxFail?`<div class="cinfail"><b>Einchecken hat nicht geklappt</b><p>${esc(tlxFail)}</p><a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Stattdessen bei Travelynx einchecken ↗</a><button type="button" class="linkbtn" data-cfx>Hinweis ausblenden</button></div>`:'';
  return`<section class="cin"><h3>Einchecken</h3>${fail}${rows.length?'':'<p class="hint2">Heute steht kein Ticket an. Du kannst unten trotzdem jeden Zug eintragen.</p>'}
   ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train);return`<button type="button" class="cinb" data-cin="${esc(t.id)}|${i}" ${tr?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(l.from)} → ${esc(l.to)}</b><small>${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${tr?'Einchecken':''}</span></button>`}).join('')}
   <details class="cinm"><summary>Anderen Zug einchecken</summary><div class="fg">
@@ -1198,7 +1250,7 @@ function tlxActHtml(j){
 }
 let undoArmed=0;
 $('#tlxLive').addEventListener('click',async e=>{
- if(e.target.closest('[data-cfx]')){tlxFail='';renderTlxView();return}
+ if(e.target.closest('[data-cfx]')){tlxFail='';tlxProg=null;renderTlxView();return}
  const c=e.target.closest('[data-cin]');
  if(c){const[id,i]=c.dataset.cin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const l=legs(t)[+i],tr=parseTrain(l&&l.train);if(!tr)return;
   await tlxTravel({action:'checkin',train:tr,fromStation:l.from,toStation:l.to},'Eingecheckt in '+l.train+'.');return}

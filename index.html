@@ -728,6 +728,24 @@ details.hid .btn{margin-top:6px}
 .cinfail b{display:block;margin-bottom:2px}.cinfail p{margin:0 0 10px;font-size:14px}
 .cinfail .btn{display:flex;justify-content:center;text-decoration:none;margin-bottom:8px}
 .linkbtn{border:0;background:none;color:var(--mut);font:600 13px "Plus Jakarta Sans",sans-serif;padding:4px 0;cursor:pointer;text-decoration:underline}
+
+.tlxprog{background:var(--card2,var(--card));border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0 6px}
+.tlxprog.pg-fail{background:color-mix(in srgb,var(--c-warn) 12%,var(--card));border-color:transparent}
+.tlxprog.pg-ok{background:color-mix(in srgb,var(--c-ok,#2e9d5b) 12%,var(--card));border-color:transparent}
+.tlxprog .ph{display:block;font-size:16px}.tlxprog #tlxProgT{font-weight:400;color:var(--mut)}
+.tlxprog .psent{margin:2px 0 8px;font-size:13px;color:var(--mut)}
+.tlxprog ul{list-style:none;margin:0 0 4px;padding:0}
+.tlxprog li{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+.tlxprog li b{font-weight:600;font-size:14px}.tlxprog li small{display:block;font-size:13px;color:var(--mut);margin-top:1px}
+.tlxprog .pi{flex:0 0 22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--line);color:var(--mut)}
+.tlxprog .pg-ok .pi{background:var(--c-ok,#2e9d5b);color:#fff}
+.tlxprog .pg-fail .pi{background:var(--c-warn,#d9822b);color:#fff}
+.tlxprog .pg-run .pi{background:none}
+.tlxprog .pg-wait{opacity:.55}
+.tlxprog .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc-hi);animation:tlxspin .8s linear infinite}
+@keyframes tlxspin{to{transform:rotate(360deg)}}
+.tlxprog .btn{display:flex;justify-content:center;text-decoration:none;margin:8px 0}
+body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .tlxact .btn,body.tlxbusy #tlxLive [data-tto]{opacity:.5;pointer-events:none}
 </style>
 </head>
 <body>
@@ -1017,6 +1035,6 @@ details.hid .btn{margin-top:6px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>
