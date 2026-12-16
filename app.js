@@ -77,11 +77,75 @@ const idb=(()=>{let dbp;
  return{get:k=>tx('readonly',s=>s.get(k)).catch(()=>null),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k)).catch(()=>{}),clear:()=>tx('readwrite',s=>s.clear()).catch(()=>{})};
 })();
 
+/* ---------- Ende-zu-Ende-Verschlüsselung ----------
+ Ist sie eingerichtet, werden Tickets, Dokumente und Dateien auf dem Gerät mit AES-256-GCM verschlüsselt,
+ bevor sie zu Supabase gehen. Der Datenschlüssel liegt im Klartext nur auf deinen Geräten (IndexedDB).
+ Online liegt er nur verschlüsselt in einer besonderen Zeile (id "zt-keys"): einmal mit deinem
+ Verschlüsselungs-Passwort, einmal mit dem Wiederherstellungs-Schlüssel (beides über PBKDF2-SHA-256).
+ Auf dem Gerät selbst bleiben die Daten unverschlüsselt, damit die App offline schnell funktioniert. */
+const KEYROW='zt-keys',DEKID='__zt_dek',ENC_IT=600000,MAGIC=new TextEncoder().encode('ZTE1');
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const canEnc=!!(window.crypto&&crypto.subtle);
+let encInfo=ls.get('zt.enc',null),dek=null,encMig=ls.get('zt.encMig',[]),encMigBusy=false;
+const encOn=()=>!!encInfo;
+const encLocked=()=>!!encInfo&&!dek;
+const dekReady=idb.get(DEKID).then(k=>{if(k&&k.type==='secret')dek=k}).catch(()=>{});
+async function kekFrom(secret,salt,it){
+ const base=await crypto.subtle.importKey('raw',te.encode(secret),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['wrapKey','unwrapKey']);
+}
+async function wrapWith(secret,key){const salt=rnd(16),iv=rnd(12),k=await kekFrom(secret,salt,ENC_IT);return{salt:b64(salt),it:ENC_IT,iv:b64(iv),ct:b64(await crypto.subtle.wrapKey('raw',key,k,{name:'AES-GCM',iv}))}}
+async function unwrapWith(secret,w){const k=await kekFrom(secret,unb64(w.salt),w.it);return crypto.subtle.unwrapKey('raw',unb64(w.ct),k,{name:'AES-GCM',iv:unb64(w.iv)},{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
+// Wiederherstellungs-Schlüssel: 32 Zeichen ohne verwechselbare Zeichen (kein 0/O, 1/I/L), in 8 Vierergruppen
+const RCA='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newRecCode(){const r=rnd(32);let c='';for(const x of r)c+=RCA[x%31];return c.match(/.{4}/g).join('-')}
+const normCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
+async function encObj(o){const iv=rnd(12);return{enc:1,iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},dek,te.encode(JSON.stringify(o))))}}
+async function decObj(d){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(d.iv)},dek,unb64(d.ct))))}
+async function encBlob(b){
+ const mt=te.encode(b.type||''),body=new Uint8Array(await b.arrayBuffer()),pt=new Uint8Array(2+mt.length+body.length);
+ pt[0]=mt.length>>8;pt[1]=mt.length&255;pt.set(mt,2);pt.set(body,2+mt.length);
+ const iv=rnd(12);return new Blob([MAGIC,iv,await crypto.subtle.encrypt({name:'AES-GCM',iv},dek,pt)],{type:'application/octet-stream'});
+}
+async function isEncBlob(b){if(!b||b.size<20)return false;const h=new Uint8Array(await b.slice(0,4).arrayBuffer());return h.every((x,i)=>x===MAGIC[i])}
+async function decBlob(b){
+ const u=new Uint8Array(await b.arrayBuffer());
+ const pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(4,16)},dek,u.subarray(16)));
+ const n=(pt[0]<<8)|pt[1];return new Blob([pt.subarray(2+n)],{type:td.decode(pt.subarray(2,2+n))});
+}
+async function saveKeyRow(info){
+ const r=await sb.from('tickets').upsert({user_id:user.id,id:KEYROW,data:info,updated_at:new Date().toISOString()},{onConflict:'user_id,id'});
+ if(r.error)throw r.error;
+}
+async function keepDek(key){dek=key;await idb.put(DEKID,key)}
+function setEncInfo(info){encInfo=info;if(info)ls.set('zt.enc',info);else ls.del('zt.enc')}
+function encForget(){encInfo=null;dek=null;encMig=[];ls.del('zt.enc');ls.del('zt.encMig')}
+// Alle vorhandenen Dateipfade (auch im Papierkorb)
+const allPaths=()=>[...new Set([...allT.flatMap(t=>(t.files||[]).map(f=>f.path)),...allD.map(d=>d.file&&d.file.path)].filter(Boolean))];
+// Nach dem Einrichten: alles einmal verschlüsselt neu hochladen
+async function encMigrate(){
+ if(encMigBusy||!dek||!sb||!user||user.offline)return;
+ encMigBusy=true;renderEnc();
+ try{
+  for(const p of encMig.slice()){
+   if(!navigator.onLine)break;
+   let b=await idb.get(p);
+   if(!b){const r=await sb.storage.from('files').download(p);
+    if(!r.error&&r.data){if(await isEncBlob(r.data))b=null;else{b=r.data;await idb.put(p,b)}}}
+   if(b&&!uploads.includes(p))uploads.push(p);
+   encMig=encMig.filter(x=>x!==p);ls.set('zt.encMig',encMig);persist();renderEnc();
+  }
+ }catch(e){console.error(e)}
+ encMigBusy=false;renderEnc();sync();
+}
 async function syncFiles(){
  for(const p of fdel.slice()){const r=await sb.storage.from('files').remove([p]);if(r.error)throw r.error;fdel=fdel.filter(x=>x!==p);persist()}
  for(const p of uploads.slice()){
   const b=await idb.get(p);
-  if(b){const r=await sb.storage.from('files').upload(p,b,{contentType:b.type||'application/octet-stream',upsert:true});if(r.error)throw r.error}
+  if(b){const up=dek?await encBlob(b):b;const r=await sb.storage.from('files').upload(p,up,{contentType:dek?'application/octet-stream':(b.type||'application/octet-stream'),upsert:true});if(r.error)throw r.error}
   uploads=uploads.filter(x=>x!==p);persist();
  }
 }
@@ -89,11 +153,19 @@ async function sync(){
  if(!sb||!user||user.offline||syncing||!navigator.onLine){showSync();return}
  syncing=true;showSync();
  try{
+  await dekReady;
+  // Ist die Verschlüsselung (vielleicht auf einem anderen Gerät) eingerichtet? Dann nie unverschlüsselt hochladen.
+  const rk=await sb.from('tickets').select('data').eq('id',KEYROW);
+  if(rk.error)throw rk.error;
+  const kr=rk.data&&rk.data[0]&&rk.data[0].data;
+  if(kr&&kr.kind===KEYROW){if(JSON.stringify(kr)!==JSON.stringify(encInfo))setEncInfo(kr)}
+  else if(encInfo)await saveKeyRow(encInfo); // Zeile fehlt online: wiederherstellen
+  if(encLocked()){syncing=false;showSync();renderEnc();return}
   await syncFiles();
   while(queue.length){
    const o=queue[0],tb=tbOf(o);
    const r=o.op==='up'
-    ?await sb.from(tb).upsert({user_id:user.id,id:o.t.id,data:o.t,updated_at:new Date().toISOString()},{onConflict:'user_id,id'})
+    ?await sb.from(tb).upsert({user_id:user.id,id:o.t.id,data:dek?await encObj(o.t):o.t,updated_at:new Date().toISOString()},{onConflict:'user_id,id'})
     :await sb.from(tb).delete().eq('id',o.id);
    if(r.error)throw r.error;
    if(queue[0]===o)queue.shift();persist();
@@ -101,8 +173,15 @@ async function sync(){
   const r1=await sb.from('tickets').select('data');
   if(r1.error)throw r1.error;
   const r2=await sb.from('documents').select('data');
-  allT=r1.data.map(r=>r.data);
-  if(!r2.error)allD=r2.data.map(r=>r.data);
+  const heal=[]; // unverschlüsselte Zeilen (z. B. von einer alten App-Version) später verschlüsselt neu hochladen
+  const open=async(rows,tb)=>{const out=[];
+   for(const{data:d}of rows){if(!d||d.kind===KEYROW)continue;
+    if(d.enc){if(!dek)continue;try{out.push(await decObj(d))}catch(e){throw new Error('Ein Eintrag ließ sich nicht entschlüsseln.')}}
+    else{out.push(d);if(dek)heal.push({tb,op:'up',t:d})}}
+   return out};
+  allT=await open(r1.data,'tickets');
+  if(!r2.error)allD=await open(r2.data,'documents');
+  heal.forEach(h=>{if(!queue.some(q=>same(q,h)))queue.push(h)});
   derive();
   docErr=r2.error?r2.error.message:'';
   queue.forEach(apply);persist();
@@ -114,18 +193,21 @@ async function sync(){
  if(pending()&&!syncErr&&navigator.onLine)setTimeout(sync,500);
 }
 $('#syncInd').addEventListener('click',()=>{
+ if(encLocked()){showEncLock(true);return}
  if(!navigator.onLine){toast('Kein Internet. Deine Änderungen werden hochgeladen, sobald du wieder online bist.');return}
  if(syncErr)toast('Abgleich fehlgeschlagen: '+syncErr+' – ich versuche es erneut.');
  syncErr='';sync();
 });
 function showSync(){
+ renderEnc();
  const ind=$('#syncInd'),w=$('#where');
  const n=pending();let k='ok',s='Online';
  if(!navigator.onLine||(user&&user.offline)){k='off';s='Offline'+(n?' · '+n+' warten':'')}
+ else if(encLocked()){k='lock';s='Gesperrt'}
  else if(syncErr){k='err';s='Fehler'}
  else if(syncing||n){k='busy';s='Speichert…'}
  ind.className='st-'+k;ind.innerHTML='<i></i>'+s;
- ind.title={ok:'Alles gespeichert und abgeglichen'+(lastSync?' ('+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr)':'')+'. Antippen zum Aktualisieren.',off:'Kein Internet. Änderungen werden hochgeladen, sobald du wieder online bist.',err:'Abgleich fehlgeschlagen: '+syncErr+'. Antippen, um es erneut zu versuchen.',busy:'Änderungen werden hochgeladen …'}[k];
+ ind.title={ok:'Alles gespeichert und abgeglichen'+(lastSync?' ('+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr)':'')+'. Antippen zum Aktualisieren.',off:'Kein Internet. Änderungen werden hochgeladen, sobald du wieder online bist.',err:'Abgleich fehlgeschlagen: '+syncErr+'. Antippen, um es erneut zu versuchen.',busy:'Änderungen werden hochgeladen …',lock:'Deine Daten sind verschlüsselt. Gib dein Verschlüsselungs-Passwort ein, um sie zu entsperren.'}[k];
  ind.setAttribute('aria-label',ind.title);
  ind.hidden=!sb||!user;
  if(!sb){w.textContent='Nur auf diesem Gerät gespeichert. (Online-Speicher ist noch nicht eingerichtet.)';$('#acct').hidden=true;return}
@@ -134,6 +216,7 @@ function showSync(){
  $('#acctMail').textContent=user.email||'';
  const parts=['Deine Tickets und Dokumente werden mit deinem Konto abgeglichen und sind auf jedem Gerät verfügbar, auf dem du angemeldet bist.'];
  if(n)parts.push(n+(n===1?' Änderung wartet':' Änderungen warten')+' auf Internet.');
+ if(encOn())parts.push('Online liegen sie nur verschlüsselt.');
  if(lastSync)parts.push('Zuletzt abgeglichen: '+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.');
  const err=syncErr||docErr;
  if(err)parts.push('Fehler: '+err+(/documents|bucket|policy|row-level/i.test(err)?' – Bitte die Datei supabase.sql in Supabase im SQL Editor erneut ausführen.':''));
@@ -146,10 +229,11 @@ function setUser(u){
  $('#mfa').hidden=true;
  if(!u){$('#login').hidden=false;showSync();return}
  $('#login').hidden=true;
- if(ls.get(K.owner,null)!==u.id){setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();ls.set(K.owner,u.id);persist()}
+ if(ls.get(K.owner,null)!==u.id){setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();encForget();ls.set(K.owner,u.id);persist()}
  else setAll(ls.get(K.list,[]),ls.get(K.docs,[]));
  loaded=true;renderAll();purgeOld();
  if(prev!==u.id||!u.offline)sync();
+ dekReady.then(()=>{if(encMig.length)encMigrate()});
 }
 async function initAuth(){
  if(!sb){setAll(ls.get(K.list,[]),ls.get(K.docs,[]));loaded=true;renderAll();purgeOld();showSync();return}
@@ -253,8 +337,8 @@ $('#loginFrm').addEventListener('submit',async e=>{
 let outArmed=0;
 $('#logout').addEventListener('click',async()=>{
  const b=$('#logout'),n=pending();
- if(!await confirmDlg('Wirklich abmelden?',(n?'Achtung: '+n+' Änderungen sind noch nicht hochgeladen und gehen verloren. ':'')+'Alle Daten werden von diesem Gerät gelöscht. Was online gespeichert ist, ist nach dem nächsten Anmelden wieder da.','Ja, abmelden'))return;
- Object.values(K).forEach(ls.del);tlxForget();setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
+ if(!await confirmDlg('Wirklich abmelden?',(n?'Achtung: '+n+' Änderungen sind noch nicht hochgeladen und gehen verloren. ':'')+'Alle Daten werden von diesem Gerät gelöscht.'+(encOn()?' Zum Entsperren brauchst du danach dein Verschlüsselungs-Passwort.':'')+' Was online gespeichert ist, ist nach dem nächsten Anmelden wieder da.','Ja, abmelden'))return;
+ Object.values(K).forEach(ls.del);tlxForget();encForget();setAll([],[]);queue=[];uploads=[];fdel=[];idb.clear();
  try{await sb.auth.signOut({scope:'local'})}catch(e){}
  setUser(null);renderAll();
 });
@@ -305,7 +389,13 @@ async function getBlob(f){
  if(!navigator.onLine)throw new Error('Ohne Internet nicht verfügbar: Diese Datei wurde auf diesem Gerät noch nie geöffnet.');
  const r=await sb.storage.from('files').download(f.path);
  if(r.error)throw new Error(/not.?found/i.test(r.error.message||'')?'Die Datei ist noch nicht hochgeladen. Vermutlich wartet ein anderes Gerät noch auf Internet.':r.error.message);
- await idb.put(f.path,r.data);return r.data;
+ let b2=r.data;
+ if(await isEncBlob(b2)){
+  await dekReady;
+  if(!dek)throw new Error('Diese Datei ist verschlüsselt. Entsperre die App zuerst mit deinem Verschlüsselungs-Passwort.');
+  try{b2=await decBlob(b2)}catch(e){throw new Error('Die Datei ließ sich nicht entschlüsseln.')}
+ }else if(dek&&!uploads.includes(f.path)){uploads.push(f.path);persist();setTimeout(sync,500)} // alte, unverschlüsselte Datei: verschlüsselt neu hochladen
+ await idb.put(f.path,b2);return b2;
 }
 async function pickFiles(input,onEach){
  const files=[...input.files];input.value='';
@@ -1003,6 +1093,114 @@ document.addEventListener('keydown',e=>{
 $('#main').addEventListener('scroll',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)},{passive:true});
 window.addEventListener('resize',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)});
 function renderAll(){renderTickets();if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
+
+/* ---------- Verschlüsselung: Einrichten, Entsperren, Passwort ändern ---------- */
+function renderEnc(){
+ const box=$('#encBox');if(!box)return;
+ const avail=!!(sb&&user&&!user.offline&&canEnc);
+ box.hidden=!avail;
+ $('#encLock').hidden=!(avail&&encLocked());
+ if(!avail)return;
+ $('#encOff').hidden=encOn();$('#encOnBox').hidden=!encOn();
+ if(encOn()){
+  const n=encMig.length+uploads.length;
+  $('#encState').textContent=encLocked()?'🔒 Gesperrt. Gib oben dein Verschlüsselungs-Passwort ein.':
+   '✓ Eingeschaltet. Deine Tickets, Dokumente und Dateien werden verschlüsselt, bevor sie zu Supabase gehen.'+(n?' Gerade werden noch '+n+(n===1?' Datei':' Dateien')+' verschlüsselt hochgeladen …':'');
+ }
+}
+function showEncLock(focus){renderEnc();if(focus){const b=$('#encLock');b.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('#encUP').focus(),300)}}
+const encErr=(id,m)=>{$(id).textContent=m||''};
+const busyBtn=async(btn,label,fn)=>{const t=btn.textContent;btn.disabled=true;btn.textContent=label;try{return await fn()}finally{btn.disabled=false;btn.textContent=t}};
+function passOk(a,b,errId){
+ if(a.length<10){encErr(errId,'Das Passwort braucht mindestens 10 Zeichen. Am besten ein ganzer Satz.');return false}
+ if(a!==b){encErr(errId,'Die beiden Passwörter sind nicht gleich.');return false}
+ return true;
+}
+let encTmp=null;
+function encStep(n){['#encS1','#encS2','#encS3'].forEach((id,i)=>$(id).hidden=i!==n-1)}
+$('#encStart').addEventListener('click',()=>{
+ if(!navigator.onLine){toast('Zum Einrichten brauchst du Internet.');return}
+ $('#encStart').hidden=true;$('#encSetup').hidden=false;encStep(1);encErr('#encErr');setTimeout(()=>$('#encP1').focus(),50);
+});
+function encReset(){encTmp=null;['#encP1','#encP2','#encChk'].forEach(i=>$(i).value='');$('#encCode').textContent='';$('#encSetup').hidden=true;$('#encStart').hidden=false;encErr('#encErr')}
+$('#encCancel').addEventListener('click',encReset);
+$('#encNext1').addEventListener('click',async e=>{
+ const p1=$('#encP1').value,p2=$('#encP2').value;encErr('#encErr');
+ if(!passOk(p1,p2,'#encErr'))return;
+ await busyBtn(e.currentTarget,'Schlüssel wird erzeugt …',async()=>{
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  const code=newRecCode();
+  encTmp={key,code,info:{kind:KEYROW,v:1,created:Date.now(),wp:await wrapWith(p1,key),wr:await wrapWith(normCode(code),key)}};
+ });
+ $('#encCode').textContent=encTmp.code;encStep(2);
+});
+$('#encCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(encTmp.code);toast('Kopiert. Füge ihn jetzt in deinen Passwort-Manager ein.')}catch(e){toast('Kopieren geht hier nicht. Schreib den Schlüssel bitte ab.')}});
+$('#encNext2').addEventListener('click',()=>{encStep(3);setTimeout(()=>$('#encChk').focus(),50)});
+$('#encBack').addEventListener('click',()=>encStep(2));
+$('#encFinish').addEventListener('click',async e=>{
+ encErr('#encErr');
+ if(!encTmp)return;
+ if(normCode($('#encChk').value)!==normCode(encTmp.code)){encErr('#encErr','Der Schlüssel stimmt nicht. Vergleiche ihn Zeichen für Zeichen mit deiner Notiz.');return}
+ if(!navigator.onLine){encErr('#encErr','Du bist offline. Zum Einschalten brauchst du Internet.');return}
+ try{
+  await busyBtn(e.currentTarget,'Wird eingeschaltet …',async()=>{
+   const rk=await sb.from('tickets').select('data').eq('id',KEYROW);
+   if(rk.error)throw rk.error;
+   if(rk.data&&rk.data[0]&&rk.data[0].data&&rk.data[0].data.kind===KEYROW)throw new Error('Die Verschlüsselung ist auf einem anderen Gerät schon eingerichtet. Lade die App neu und entsperre sie mit deinem Passwort.');
+   await saveKeyRow(encTmp.info);
+   setEncInfo(encTmp.info);await keepDek(encTmp.key);
+   // Alles einmal verschlüsselt neu hochladen
+   allT.forEach(t=>{const o={op:'up',t};if(!queue.some(q=>same(q,o)))queue.push(o)});
+   allD.forEach(t=>{const o={tb:'documents',op:'up',t};if(!queue.some(q=>same(q,o)))queue.push(o)});
+   encMig=allPaths();ls.set('zt.encMig',encMig);persist();
+  });
+ }catch(err){encErr('#encErr','Hat nicht geklappt: '+(err.message||err));return}
+ encReset();renderEnc();
+ toast('Verschlüsselung ist eingeschaltet. Deine Daten werden jetzt verschlüsselt hochgeladen.');
+ sync();encMigrate();
+});
+$('#encUnlockFrm').addEventListener('submit',async e=>{
+ e.preventDefault();encErr('#encLockErr');
+ const pass=$('#encUP').value;if(!pass)return;
+ const btn=e.currentTarget.querySelector('button');
+ let key=null;
+ await busyBtn(btn,'Wird geprüft …',async()=>{try{key=await unwrapWith(pass,encInfo.wp)}catch(err){}});
+ if(!key){encErr('#encLockErr','Das Passwort stimmt nicht.');$('#encUP').select();return}
+ await keepDek(key);$('#encUP').value='';renderEnc();toast('Entsperrt. Deine Daten werden geladen.');sync();
+});
+$('#encRecGo').addEventListener('click',async e=>{
+ encErr('#encLockErr');
+ const code=normCode($('#encRC').value),n1=$('#encRN1').value,n2=$('#encRN2').value;
+ if(code.length!==32){encErr('#encLockErr','Der Wiederherstellungs-Schlüssel hat 32 Zeichen (8 Gruppen à 4).');return}
+ if(!passOk(n1,n2,'#encLockErr'))return;
+ if(!navigator.onLine){encErr('#encLockErr','Dafür brauchst du Internet.');return}
+ let key=null;
+ try{
+  await busyBtn(e.currentTarget,'Wird geprüft …',async()=>{
+   try{key=await unwrapWith(code,encInfo.wr)}catch(err){throw new Error('Der Wiederherstellungs-Schlüssel stimmt nicht.')}
+   const info={...encInfo,wp:await wrapWith(n1,key)};
+   await saveKeyRow(info);setEncInfo(info);await keepDek(key);
+  });
+ }catch(err){encErr('#encLockErr',err.message||String(err));return}
+ ['#encRC','#encRN1','#encRN2'].forEach(i=>$(i).value='');$('#encRecBox').open=false;
+ renderEnc();toast('Entsperrt. Dein neues Verschlüsselungs-Passwort gilt ab jetzt auf allen Geräten.');sync();
+});
+$('#encChange').addEventListener('click',async e=>{
+ encErr('#encErr');
+ const cur=$('#encCur').value,n1=$('#encN1').value,n2=$('#encN2').value;
+ if(!cur){encErr('#encErr','Bitte dein aktuelles Verschlüsselungs-Passwort eingeben.');return}
+ if(!passOk(n1,n2,'#encErr'))return;
+ if(!navigator.onLine){encErr('#encErr','Dafür brauchst du Internet.');return}
+ try{
+  await busyBtn(e.currentTarget,'Wird geändert …',async()=>{
+   let key;try{key=await unwrapWith(cur,encInfo.wp)}catch(err){throw new Error('Das aktuelle Passwort stimmt nicht.')}
+   const info={...encInfo,wp:await wrapWith(n1,key)};
+   await saveKeyRow(info);setEncInfo(info);
+  });
+ }catch(err){encErr('#encErr',err.message||String(err));return}
+ ['#encCur','#encN1','#encN2'].forEach(i=>$(i).value='');
+ toast('Verschlüsselungs-Passwort geändert. Dein Wiederherstellungs-Schlüssel bleibt gültig.');
+});
 /* ---------- Dauerhafter Speicher ----------
  Bittet den Browser, die Offline-Kopie (Tickets, Dateien) nicht von selbst zu löschen, wenn der Gerätespeicher knapp wird. */
 const canPersist=!!(navigator.storage&&navigator.storage.persist&&navigator.storage.persisted);

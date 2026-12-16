@@ -52,3 +52,13 @@ kann nur einchecken, Ziel ändern/auschecken und rückgängig machen und speiche
 4. Bei travelynx.de → Konto → API einen **Travel-Token** erzeugen und in der App unter Travelynx → „Einchecken aus der App“ speichern.
 
 Läuft die App unter einer anderen Adresse als `https://ogehutut35.github.io`, diese oben in `ALLOWED_ORIGINS` ergänzen.
+
+## Optional: Ende-zu-Ende-Verschlüsselung
+
+Unter **Mehr → Verschlüsselung** lässt sich einschalten, dass Tickets, Dokumente und Dateien auf dem Gerät verschlüsselt werden (AES-256-GCM, Web Crypto), bevor sie zu Supabase gehen. Supabase speichert dann nur Zeichensalat.
+
+- Der Datenschlüssel liegt im Klartext nur auf deinen Geräten. Online liegt er nur verschlüsselt in der Zeile `zt-keys` der Tabelle `tickets` – einmal mit dem Verschlüsselungs-Passwort, einmal mit dem Wiederherstellungs-Schlüssel (PBKDF2-SHA-256, 600 000 Runden).
+- An der Datenbank muss nichts geändert werden.
+- Auf einem neuen Gerät fragt die App nach dem Login einmal nach dem Verschlüsselungs-Passwort.
+- **Ohne Passwort und ohne Wiederherstellungs-Schlüssel sind die Online-Daten nicht mehr lesbar.** Es gibt bewusst keinen Weg über E-Mail oder Server.
+- Sichtbar bleibt für Supabase nur, dass es Einträge gibt, wie viele, wie groß und wann sie geändert wurden.

@@ -747,6 +747,16 @@ details.hid .btn{margin-top:6px}
 .tlxprog .btn{display:flex;justify-content:center;text-decoration:none;margin:8px 0}
 body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .tlxact .btn,body.tlxbusy #tlxLive [data-tto]{opacity:.5;pointer-events:none}
 .tlxopen{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0 14px;text-decoration:none}.btn.tlxopen .tlxlogo{width:24px;height:24px;font-size:13px;border-radius:7px;margin:0}
+
+#encBox label,#encLock label{margin-bottom:8px}
+.encwarn{background:color-mix(in srgb,var(--c-warn) 12%,var(--card));border-radius:12px;padding:10px 12px;font-size:14px}
+.enccode{font:700 19px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--soft);border-radius:12px;padding:12px;text-align:center;word-break:break-word;user-select:all;-webkit-user-select:all}
+.encbtns{display:flex;gap:8px;margin-top:6px}.encbtns .btn{flex:1}
+.enclock{margin-bottom:14px;border:2px solid var(--acc-hi)}
+#encUnlockFrm .btn{width:100%}
+#encLock details .btn{width:100%;margin-top:4px}
+#syncInd.st-lock{--dc:var(--c-warn)}
+#encLock input,#encBox input{background:var(--soft);border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -779,6 +789,18 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
  </section>
 
  <main id="main">
+  <div class="box enclock" id="encLock" hidden>
+   <h3>🔒 Deine Daten sind verschlüsselt</h3>
+   <p class="hint2">Gib dein Verschlüsselungs-Passwort ein, um deine Tickets auf diesem Gerät zu entsperren.</p>
+   <form id="encUnlockFrm"><label>Verschlüsselungs-Passwort<input type="password" id="encUP" autocomplete="current-password"></label><button class="btn pri" type="submit">Entsperren</button></form>
+   <details class="hid" id="encRecBox"><summary class="acctog">Mit Wiederherstellungs-Schlüssel entsperren<i>›</i></summary>
+    <label>Wiederherstellungs-Schlüssel<input id="encRC" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-…"></label>
+    <label>Neues Verschlüsselungs-Passwort<input type="password" id="encRN1" autocomplete="new-password"></label>
+    <label>Neues Passwort nochmal<input type="password" id="encRN2" autocomplete="new-password"></label>
+    <button class="btn" type="button" id="encRecGo">Entsperren und neues Passwort setzen</button>
+   </details>
+   <p class="err" id="encLockErr"></p>
+  </div>
   <!-- Tickets -->
   <section class="view" id="v-tickets">
    <div id="next" class="next none"><span class="lab">Lade deine Tickets…</span></div>
@@ -928,6 +950,42 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     </div>
     <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><details class="hid"><summary class="acctog">Konto-Optionen<i>›</i></summary><button class="btn" type="button" id="logout">Abmelden</button></details></div>
    </div>
+   <div class="box" id="encBox" hidden>
+    <h3>Verschlüsselung</h3>
+    <div id="encOff">
+     <p class="hint2">Verschlüsselt deine Tickets, Dokumente und Dateien auf diesem Gerät, bevor sie zu Supabase gehen. Dann kann sie dort niemand lesen – auch nicht Supabase.</p>
+     <p class="encwarn"><b>Wichtig:</b> Ohne dein Verschlüsselungs-Passwort oder deinen Wiederherstellungs-Schlüssel kommt niemand mehr an die Online-Daten – auch du nicht. Speichere vorher unter „Daten sichern“ eine Sicherung.</p>
+     <button class="btn pri" type="button" id="encStart">Einrichten</button>
+     <div id="encSetup" hidden>
+      <div id="encS1">
+       <p><b>Schritt 1 von 3:</b> Denk dir ein Verschlüsselungs-Passwort aus, mindestens 10 Zeichen. Nimm ein anderes als dein Login-Passwort, am besten einen ganzen Satz.</p>
+       <label>Verschlüsselungs-Passwort<input type="password" id="encP1" autocomplete="new-password"></label>
+       <label>Nochmal eingeben<input type="password" id="encP2" autocomplete="new-password"></label>
+       <div class="encbtns"><button class="btn" type="button" id="encCancel">Abbrechen</button><button class="btn pri" type="button" id="encNext1">Weiter</button></div>
+      </div>
+      <div id="encS2" hidden>
+       <p><b>Schritt 2 von 3:</b> Das ist dein <b>Wiederherstellungs-Schlüssel</b>. Schreib ihn auf Papier oder speichere ihn in einem Passwort-Manager. Er wird nur dieses eine Mal angezeigt.</p>
+       <p class="enccode" id="encCode"></p>
+       <div class="encbtns"><button class="btn" type="button" id="encCopy">Kopieren</button><button class="btn pri" type="button" id="encNext2">Ich habe ihn notiert</button></div>
+      </div>
+      <div id="encS3" hidden>
+       <p><b>Schritt 3 von 3:</b> Tippe den Wiederherstellungs-Schlüssel zur Kontrolle ab.</p>
+       <label>Wiederherstellungs-Schlüssel<input id="encChk" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-…"></label>
+       <div class="encbtns"><button class="btn" type="button" id="encBack">Zurück</button><button class="btn pri" type="button" id="encFinish">Einschalten</button></div>
+      </div>
+     </div>
+    </div>
+    <div id="encOnBox" hidden>
+     <p id="encState"></p>
+     <details class="hid"><summary class="acctog">Verschlüsselungs-Passwort ändern<i>›</i></summary>
+      <label>Aktuelles Passwort<input type="password" id="encCur" autocomplete="current-password"></label>
+      <label>Neues Passwort<input type="password" id="encN1" autocomplete="new-password"></label>
+      <label>Neues Passwort nochmal<input type="password" id="encN2" autocomplete="new-password"></label>
+      <button class="btn" type="button" id="encChange">Passwort ändern</button>
+     </details>
+    </div>
+    <p class="err" id="encErr"></p>
+   </div>
    <div class="box">
     <h3>Darstellung</h3>
     <div class="seg seg3" id="themeSeg" role="group" aria-label="Darstellung">
@@ -1037,6 +1095,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
