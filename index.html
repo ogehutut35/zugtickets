@@ -763,6 +763,17 @@ label.vpaid{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;c
 .imppick{display:grid;gap:8px;margin-top:8px;background:var(--soft);border-radius:14px;padding:12px}.imppick .hint2{margin:0}
 .ipall{display:flex;gap:8px}.ipall .btn{flex:1;min-height:36px;font-size:14px}.iplist{display:grid;gap:8px;max-height:320px;overflow:auto;padding:2px}
 .iplist small{font-size:11px;font-weight:600;color:var(--mut)}.imppick .btn[disabled]{opacity:.5}
+.grpoff{display:none!important}
+#editBtn{width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}#editBtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mover{display:grid;gap:12px}
+#syncInd.st-ok span,#syncInd.st-busy span{display:none}#syncInd.st-ok,#syncInd.st-busy{padding:0;width:34px;justify-content:center}
+.nvia{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:10px;font-size:13px;color:#d5d9de}.nvia b{color:#fff;font-weight:700}.nvia b.free{opacity:.6}
+.nvia .xs{display:inline-flex;align-items:center;gap:4px;color:#aab0b8}.nvia .xs::before{content:"›";color:#aab0b8;margin-right:2px}.nvia .xs::after{content:"›";color:#aab0b8;margin-left:2px}.nvia .xs.short{color:#f3c14b}
+.tot small{font-size:15px;font-weight:600}.tot2{font-size:13px;color:var(--mut);margin-top:-2px}
+details.rem{display:block;padding:0}details.rem>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}details.rem>summary::-webkit-details-marker{display:none}
+details.rem>summary b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rem .rs{font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
+.rem .rchev{font-style:normal;color:var(--mut);font-size:20px;transition:transform .15s}details.rem[open] .rchev{transform:rotate(90deg)}
+.rbody{padding:0 14px 14px 46px}.rbody small{display:block;color:var(--mut);font-size:13px;line-height:1.4}.rem.rcin .rs{color:var(--red)}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -798,6 +809,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
  <header class="topbar">
   <div class="ttl"><h1 id="title">Tickets</h1><small id="subT"></small></div>
   <button type="button" id="syncInd" hidden></button>
+  <button class="tb" id="editBtn" type="button" hidden aria-label="Ticket bearbeiten" title="Ticket bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button>
   <button class="tb" id="tbBtn" type="button" hidden>Abbrechen</button>
  </header>
 
@@ -999,15 +1011,22 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
   <!-- Einstellungen -->
   <section class="view" id="v-einstellungen">
-   <a class="box mlink" href="#dokumente"><span class="mli"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="mlt"><b>Dokumente</b><small id="docCount">BahnCard, Rechnungen und andere Dateien</small></span><span class="chev">›</span></a>
-   <div class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
+   <nav class="mover" id="mOver" aria-label="Bereiche">
+    <a class="box mlink" href="#dokumente"><span class="mli"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="mlt"><b>Dokumente</b><small id="docCount">BahnCard, Rechnungen und andere Dateien</small></span><span class="chev">›</span></a>
+    <a class="box mlink" href="#einstellungen/konto"><span class="mli"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><span class="mlt"><b>Konto &amp; Abgleich</b><small id="mgKonto"></small></span><span class="chev">›</span></a>
+    <a class="box mlink" href="#einstellungen/sicherheit"><span class="mli"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="mlt"><b>Sicherheit</b><small id="mgSich"></small></span><span class="chev">›</span></a>
+    <a class="box mlink" href="#einstellungen/daten"><span class="mli"><svg viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></span><span class="mlt"><b>Daten &amp; Sicherung</b><small id="mgDaten"></small></span><span class="chev">›</span></a>
+    <a class="box mlink" href="#einstellungen/darstellung"><span class="mli"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg></span><span class="mlt"><b>Darstellung</b><small id="mgDarst"></small></span><span class="chev">›</span></a>
+    <p class="credits">Bahnhofsliste: Stationsdaten der DB Station&amp;Service AG (CC BY 4.0) · PDF-Anzeige: pdf.js (Apache 2.0)</p>
+   </nav>
+   <div data-grp="konto" class="box"><h3>Speicherort</h3><p id="where">Wird ermittelt…</p>
     <div class="persist" id="persistBox" hidden>
      <p><b>Offline-Kopie auf diesem Gerät:</b> <span id="persistState">wird geprüft…</span></p>
      <button class="btn" type="button" id="persistBtn" hidden>Dauerhaft speichern</button>
     </div>
     <div id="acct" hidden><p>Angemeldet als <b id="acctMail"></b></p><details class="hid"><summary class="acctog">Konto-Optionen<i>›</i></summary><button class="btn" type="button" id="logout">Abmelden</button></details></div>
    </div>
-   <div class="box" id="encBox" hidden>
+   <div data-grp="sicherheit" class="box" id="encBox" hidden>
     <h3>Verschlüsselung</h3>
     <div id="encOff">
      <p class="hint2">Verschlüsselt deine Tickets, Dokumente und Dateien auf diesem Gerät, bevor sie zu Supabase gehen. Dann kann sie dort niemand lesen – auch nicht Supabase.</p>
@@ -1043,7 +1062,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     </div>
     <p class="err" id="encErr"></p>
    </div>
-   <div class="box">
+   <div data-grp="darstellung" class="box">
     <h3>Darstellung</h3>
     <div class="seg seg3" id="themeSeg" role="group" aria-label="Darstellung">
      <button type="button" data-th="auto" aria-pressed="true">Automatisch</button>
@@ -1059,7 +1078,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
      <button type="button" data-acc="teal" aria-pressed="false"><i></i>Türkis</button>
     </div>
    </div>
-   <div class="box">
+   <div data-grp="darstellung" class="box">
     <h3>Bildqualität</h3>
     <div class="seg seg3" id="qSeg" role="group" aria-label="Bildqualität">
      <button type="button" data-q="klein" aria-pressed="true">Sparsam</button>
@@ -1068,7 +1087,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     </div>
     <p id="qInfo" style="margin:10px 0 0"></p>
    </div>
-   <div class="box" id="mfaBox" hidden>
+   <div data-grp="sicherheit" class="box" id="mfaBox" hidden>
     <h3>Zwei-Faktor-Anmeldung</h3>
     <p id="mfaState">Wird geladen…</p>
     <button class="btn" type="button" id="mfaOn" hidden>Einrichten</button>
@@ -1084,7 +1103,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     </div>
     <button class="btn danger" type="button" id="mfaOff" hidden>Zwei-Faktor-Anmeldung ausschalten</button>
    </div>
-   <details class="box hidbox">
+   <details data-grp="daten" class="box hidbox">
     <summary><h3>Daten sichern</h3><i>›</i></summary>
     <p><b>Vollständige Sicherung:</b> eine ZIP-Datei mit allen Tickets, Dokumenten, dem Papierkorb und allen Dateien (PDFs, Fotos). Du kannst sie auch am Computer öffnen.</p>
     <p class="hint2">Die Sicherung ist <b>nicht verschlüsselt</b>. Bewahre sie sicher auf, z. B. auf einem USB-Stick oder in einem verschlüsselten Ordner.</p>
@@ -1093,7 +1112,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     <button class="btn" type="button" id="exp">Alle Tickets kopieren</button>
     <p class="err" id="expMsg" style="color:var(--mut)"></p>
    </details>
-   <details class="box hidbox">
+   <details data-grp="daten" class="box hidbox">
     <summary><h3>Daten wiederherstellen</h3><i>›</i></summary>
     <p><b>Vollständige Sicherung einlesen:</b> Wähle die ZIP-Datei aus. Fehlende Einträge und Dateien werden ergänzt, nichts wird gelöscht.</p>
     <input type="file" id="impZip" accept=".zip,application/zip" hidden>
@@ -1103,17 +1122,16 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
     <div class="stack"><button class="btn" type="button" id="imp">Importieren</button></div>
     <p class="err" id="impMsg"></p>
    </details>
-   <div class="box">
+   <div data-grp="daten" class="box">
     <h3 id="trashTitle">Papierkorb</h3>
     <div id="trashList"></div>
     <button class="btn danger" type="button" id="trashEmpty" hidden>Papierkorb leeren</button>
    </div>
-   <div class="box">
+   <div data-grp="daten" class="box">
     <h3>Alle Tickets löschen</h3>
     <p>Verschiebt alle Tickets in den Papierkorb.</p>
     <button class="btn danger" type="button" id="wipe">Alle löschen…</button>
    </div>
-   <p class="credits">Bahnhofsliste: Stationsdaten der DB Station&amp;Service AG (CC BY 4.0) · PDF-Anzeige: pdf.js (Apache 2.0)</p>
   </section>
  </main>
 
@@ -1158,6 +1176,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=63"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>

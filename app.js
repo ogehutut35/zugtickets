@@ -237,7 +237,7 @@ function showSync(){
  else if(encLocked()){k='lock';s='Gesperrt'}
  else if(syncErr){k='err';s='Fehler'}
  else if(syncing||n){k='busy';s='Speichert…'}
- ind.className='st-'+k;ind.innerHTML='<i></i>'+s;
+ ind.className='st-'+k;ind.innerHTML='<i></i><span>'+s+'</span>';if(curView==='einstellungen'&&!mGrp)renderMehr();
  ind.title={ok:'Alles gespeichert und abgeglichen'+(lastSync?' ('+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr)':'')+'. Antippen zum Aktualisieren.',off:'Kein Internet. Änderungen werden hochgeladen, sobald du wieder online bist.',err:'Abgleich fehlgeschlagen: '+syncErr+'. Antippen, um es erneut zu versuchen.',busy:'Änderungen werden hochgeladen …',lock:'Deine Daten sind verschlüsselt. Gib dein Verschlüsselungs-Passwort ein, um sie zu entsperren.'}[k];
  ind.setAttribute('aria-label',ind.title);
  ind.hidden=!sb||!user;
@@ -539,23 +539,42 @@ $('#vDel').addEventListener('click',async()=>{
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Einstellungen'};
-let curView='',leaveOk=false,asking=false;
+const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Mehr'};
+let curView='',leaveOk=false,asking=false,mGrp='';
+const MGRP={konto:'Konto & Abgleich',sicherheit:'Sicherheit',daten:'Daten & Sicherung',darstellung:'Darstellung'};
+// „Mehr“: Übersicht oder eine Unterseite (Konto, Sicherheit, Daten, Darstellung)
+function showGrp(){
+ document.querySelectorAll('#v-einstellungen [data-grp]').forEach(x=>x.classList.toggle('grpoff',x.dataset.grp!==mGrp));
+ $('#mOver').classList.toggle('grpoff',!!mGrp);
+ if(!mGrp)renderMehr();
+}
+function renderMehr(){
+ const enc=typeof encOn==='function'?encOn():null,lb=ls.get('zt.lastBackup',0),age=lb?Math.floor((Date.now()-lb)/864e5):null;
+ const tr=allT.filter(t=>t.deleted).length+allD.filter(d=>d.deleted).length;
+ const set=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};
+ set('mgKonto',user?'Angemeldet · '+(syncErr?'Abgleich-Fehler':lastSync?'zuletzt '+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'wird abgeglichen'):sb?'Nicht angemeldet':'Nur auf diesem Gerät');
+ set('mgSich',enc==null?'Verschlüsselung':enc?'Verschlüsselung an':'Verschlüsselung aus');
+ set('mgDaten',(age==null?'Noch keine Sicherung':age===0?'Heute gesichert':'Gesichert vor '+age+(age===1?' Tag':' Tagen'))+(tr?' · Papierkorb: '+tr:''));
+ set('mgDarst','Farbschema, Bildqualität');
+}
 function route(){
- let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}if(!VIEWS[v])v='tickets';
+ let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}
+ let g='';if(v.startsWith('einstellungen/')){g=v.slice(14);v='einstellungen';if(!MGRP[g])g=''}
+ if(!VIEWS[v])v='tickets';
  // Formular mit ungespeicherten Eingaben verlassen? Erst nachfragen.
  if(curView==='neu'&&v!=='neu'&&!leaveOk&&formDirty()){
   const target=location.hash;history.replaceState(null,'','#neu');
   if(!asking){asking=true;askLeave().then(ok=>{asking=false;if(ok){leaveOk=true;location.hash=target}})}
   return}
- leaveOk=false;curView=v;
+ leaveOk=false;curView=v;mGrp=v==='einstellungen'?g:'';showGrp();
  if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v==='dokumente'?'einstellungen':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- $('#title').textContent=v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
- $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente';$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'?'‹ Mehr':'Abbrechen';if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
+ $('#title').textContent=v==='einstellungen'&&mGrp?MGRP[mGrp]:v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
+ $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente'&&!(v==='einstellungen'&&mGrp);$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'||v==='einstellungen'?'‹ Mehr':'Abbrechen';
+ $('#editBtn').hidden=!(v==='ticket'&&detailT()&&!detailT().deleted);if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
  if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;
@@ -564,11 +583,12 @@ function route(){
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
 $('#tbBtn').addEventListener('click',async()=>{
- if(location.hash==='#dokumente')return go('einstellungen');
+ if(location.hash==='#dokumente'||location.hash.startsWith('#einstellungen/'))return go('einstellungen');
  if(location.hash==='#neu'&&formDirty()){if(!await askLeave())return;leaveOk=true}
  if(!editing&&location.hash.startsWith('#t/')){const t=detailT();if(t&&t.deleted)return goTrash()}
  const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
-function goTrash(){go('einstellungen');setTimeout(()=>$('#trashTitle').scrollIntoView({block:'start'}),50)}
+$('#editBtn').addEventListener('click',()=>{const t=detailT();if(t&&!t.deleted)edit(t)});
+function goTrash(){go('einstellungen/daten');setTimeout(()=>$('#trashTitle').scrollIntoView({block:'start'}),50)}
 const showTicket=t=>go('t/'+encodeURIComponent(t.id));
 function edit(t){editing=t;fillForm(t);go('neu')}
 
@@ -587,6 +607,9 @@ const fmtDur=m=>m==null?'':(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':
 const nextDay=t=>t.time&&t.arr&&toMin(t.arr)<toMin(t.time);
 const times=t=>t.time&&t.arr?t.time+' → '+t.arr+(nextDay(t)?' (+1)':''):t.time?'ab '+t.time:t.arr?'an '+t.arr:'';
 /* Umstiege: via=[{st,arr,dep,train}] – Ankunft am Umstiegsbahnhof, Weiterfahrt und Zug der nächsten Teilstrecke */
+// Bahnhofsnamen schöner anzeigen (gespeichert bleibt der Originalname): „Münster(Westf)Hbf“ → „Münster (Westf) Hbf“
+const dSt=x=>String(x||'').replace(/(\S)\(/g,'$1 (').replace(/\)(?=[A-Za-zÄÖÜäöü])/g,') ');
+const eSt=x=>esc(dSt(x));
 const viaList=t=>Array.isArray(t.via)?t.via.filter(v=>v&&v.st):[];
 function legs(t){const v=viaList(t),st=[{st:t.from,dep:t.time,train:t.train,free:!!t.free0},...v,{st:t.to,arr:t.arr}];
  return st.slice(0,-1).map((a,i)=>({from:a.st,to:st[i+1].st,dep:a.dep||'',arr:st[i+1].arr||'',train:a.train||'',free:!!(v.length&&a.free)}))}
@@ -598,8 +621,11 @@ const xferMin=v=>spanMin(v.arr,v.dep);
 const SHORT=10; // knapper Umstieg unter 10 Minuten
 const shortXfer=t=>viaList(t).filter(v=>{const m=xferMin(v);return m!=null&&m<SHORT});
 const viaText=t=>{const v=viaList(t);return v.length?'über '+v.map(x=>x.st).join(', '):''};
+// Kurzfassung der Umstiege für die „Nächste Fahrt“-Karte: ICE 845 › Hannover Hbf (11 Min.) › ICE 557
+function viaLine(t){const v=viaList(t);if(!v.length)return'';const L=legs(t);
+ return`<div class="nvia">${L.map((l,i)=>`<b${l.free?' class="free"':''}>${esc(l.train||'Zug')}</b>${i<v.length?(()=>{const m=xferMin(v[i]);return`<span class="xs${m!=null&&m<SHORT?' short':''}">${eSt(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}</span>`})():''}`).join('')}</div>`}
 function legsHtml(t,cls){const v=viaList(t);if(!v.length)return'';
- return `<ol class="${cls}">${legs(t).map((l,i)=>`<li${l.free?' class="free"':''}><b>${esc(l.train||'Zug')}</b> <span>${esc(l.from)}${l.dep?' '+esc(l.dep):''} → ${esc(l.to)}${l.arr?' '+esc(l.arr):''}</span>${l.free?' <em>nicht im Ticket</em>':''}</li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${esc(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
+ return `<ol class="${cls}">${legs(t).map((l,i)=>`<li${l.free?' class="free"':''}><b>${esc(l.train||'Zug')}</b> <span>${eSt(l.from)}${l.dep?' '+esc(l.dep):''} → ${eSt(l.to)}${l.arr?' '+esc(l.arr):''}</span>${l.free?' <em>nicht im Ticket</em>':''}</li>${i<v.length?(()=>{const m=xferMin(v[i]);return `<li class="xf${m!=null&&m<SHORT?' short':''}">Umstieg in ${eSt(v[i].st)}${m!=null?' · '+esc(fmtDur(m)):''}${m!=null&&m<SHORT?' – knapp!':''}</li>`})():''}`).join('')}</ol>`}
 const subline=t=>[t.train,viaText(t),times(t),t.tarif,t.cls==='1'?'1. Kl.':'2. Kl.',t.seat].filter(Boolean).join(' · ');
 const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 function item(t){
@@ -662,8 +688,8 @@ function renderTickets(){
   const when=countdown(nx,d,days);
   n.className='next';n.dataset.id=nx.id;
   n.innerHTML=`<span class="lab">Nächste Fahrt</span><div class="cd">${esc(when)}</div>
-   <div class="rt"><h2>${esc(nx.from)}</h2><div class="arrow"></div><h2 class="r">${esc(nx.to)}</h2></div>
-   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(bcShort(nx.bc))}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${legsHtml(nx,'nlegs')}${typeof tlxLive==='function'?tlxLive(nx):''}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
+   <div class="rt"><h2>${eSt(nx.from)}</h2><div class="arrow"></div><h2 class="r">${eSt(nx.to)}</h2></div>
+   <div class="info"><span><b>${esc(d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}))}</b></span>${nx.time&&nx.arr?`<span><b>${esc(nx.time)}</b> → <b>${esc(nx.arr)}</b>${nextDay(nx)?' (+1)':''} · ${esc(fmtDur(spanMin(nx.time,nx.arr)))}</span>`:nx.time?`<span>ab <b>${esc(nx.time)}</b></span>`:nx.arr?`<span>an <b>${esc(nx.arr)}</b></span>`:''}${nx.train&&!viaList(nx).length?`<span><b>${esc(nx.train)}</b></span>`:''}${nx.seat?`<span>Platz <b>${esc(nx.seat)}</b></span>`:''}${nx.bc?`<span class="bcchip">${esc(bcShort(nx.bc))}</span>`:''}${nx.zb?'<span><b>Zugbindung aufgehoben</b></span>':''}${forOther(nx)?`<span><b>${esc(whoLabel(nx))}</b></span>`:''}${paxList(nx).length?`<span>${esc(paxLabel(nx))}</span>`:''}</div>${viaLine(nx)}${typeof tlxLive==='function'?tlxLive(nx):''}${nx.files&&nx.files.length?`<button type="button" class="show" data-files>${CLIP}Ticket zeigen${nx.files.length>1?' ('+nx.files.length+')':''}</button>`:''}`;
   placeNotch();
  }else if(loaded){n.className='next none';n.dataset.id='';n.innerHTML='<span class="lab">Keine anstehende Fahrt.</span>'}
 
@@ -735,7 +761,7 @@ $('#q').addEventListener('input',renderTickets);
 function renderDetail(){
  const t=detailT(),el=$('#detail');
  if(!t){el.innerHTML=`<div class="empty"><h3>Ticket nicht gefunden</h3><p>Vielleicht wurde es gelöscht.</p></div>`;return}
- const d=pd(t.date),s=shown(t),st=stateOf(t),row=(k,v)=>v?`<div><dt>${k}</dt><dd>${v}</dd></div>`:'';
+ const d=pd(t.date),s=shown(t),st=stateOf(t),row=(k,v)=>v?`<div><dt>${k}</dt><dd>${v}</dd></div>`:'',grp=(h,r)=>r?`<section class="dbox"><h3>${h}</h3><dl class="kv">${r}</dl></section>`:'';
  const dur=t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'';
  let late='';
  if(delayed(t)){const m=+t.delay,due=compDue(t),r=compRate(m);
@@ -746,27 +772,21 @@ function renderDetail(){
  el.innerHTML=`
   <div class="next dhero">
    <span class="lab">${esc(s.l)}${d?' · '+esc(d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})):''}</span>
-   <div class="rt"><h2>${esc(t.from)}</h2><div class="arrow"></div><h2 class="r">${esc(t.to)}</h2></div>
-   <div class="info">${t.time||t.arr?`<span>${t.time?`<b>${esc(t.time)}</b>`:'?'} → ${t.arr?`<b>${esc(t.arr)}</b>`:'?'}${nextDay(t)?' (+1)':''}${dur?' · '+esc(dur):''}</span>`:''}${t.train?`<span><b>${esc(t.train)}</b></span>`:''}${t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}${t.bc?`<span class="bcchip">${esc(t.bc)}</span>`:''}</div>
+   <div class="rt"><h2>${eSt(t.from)}</h2><div class="arrow"></div><h2 class="r">${eSt(t.to)}</h2></div>
+   <div class="info">${t.time||t.arr?`<span>${t.time?`<b>${esc(t.time)}</b>`:'?'} → ${t.arr?`<b>${esc(t.arr)}</b>`:'?'}${nextDay(t)?' (+1)':''}${dur?' · '+esc(dur):''}</span>`:''}${t.train&&!viaList(t).length?`<span><b>${esc(t.train)}</b></span>`:''}${t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}${t.bc?`<span class="bcchip">${esc(t.bc)}</span>`:''}</div>
    ${legsHtml(t,'nlegs')}
    ${t.files&&t.files.length?`<button type="button" class="show" data-dshow>${CLIP}Ticket zeigen</button>`:''}
   </div>
-  <section class="dbox"><h3>Details</h3><dl class="kv">
-   ${row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')}
-   ${row('Tarif',esc(t.tarif||''))}${row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')}${row('BahnCard',t.bc?`<span class="pill bc">${esc(t.bc)}</span>`:'')}
-   ${row('Wagen / Platz',esc(t.seat||''))}
-   ${row('Ticket gilt für',(pr=>pr?`<b>${esc(pr.from)} → ${esc(pr.to)}</b>${pr.trains.length?' ('+esc(pr.trains.join(', '))+')':''}<br><small>Die anderen Teilstrecken sind nur mitgebucht (z. B. mit Deutschlandticket).</small>`:'')(paidRoute(t)))}
-   ${row('Auftragsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:'')}
-   ${row('Reisende Person',forOther(t)?esc(t.whoName||'Andere Person'):'Ich')}
-   ${row('Mitreisende',esc(paxList(t).join(', ')))}
-   ${row('Umstiege',viaList(t).length?esc(viaList(t).map(v=>v.st).join(', ')):'')}
-   ${row('Zugbindung',t.zb?'<b>aufgehoben</b>'+(paidRoute(t)?' – gilt für '+esc(paidRoute(t).from)+' → '+esc(paidRoute(t).to):''):'')}
-   ${row('Travelynx',tlxImpLabel(t))}
-  </dl></section>
+  ${grp('Fahrt',row('Zug',viaList(t).length?esc(legs(t).map(l=>l.train).filter(Boolean).join(' → ')):'')+row('Wagen / Platz',esc(t.seat||''))+row('Umstiege',viaList(t).length?esc(viaList(t).map(v=>dSt(v.st)).join(', ')):'')
+    +row('Ticket gilt für',(pr=>pr?`<b>${eSt(pr.from)} → ${eSt(pr.to)}</b>${pr.trains.length?' ('+esc(pr.trains.join(', '))+')':''}<br><small>Die anderen Teilstrecken sind nur mitgebucht (z. B. mit Deutschlandticket).</small>`:'')(paidRoute(t)))
+    +row('Reisende Person',forOther(t)?esc(t.whoName||'Andere Person'):'Ich')+row('Mitreisende',esc(paxList(t).join(', '))))}
+  ${grp('Preis',row('Preis',t.price!==''&&t.price!=null?`<b>${esc(eur(t.price))}</b>`:'')+row('Tarif',esc(t.tarif||''))+row('Klasse',t.cls==='1'?'1. Klasse':'2. Klasse')+row('BahnCard',t.bc?`<span class="pill bc">${esc(t.bc)}</span>`:'')
+    +row('Auftragsnummer',t.book?`<span class="mono">${esc(t.book)}</span> <button type="button" class="copy" data-copy="${esc(t.book)}">Kopieren</button>`:''))}
+  ${grp('Status',row('Status',esc(s.l))+row('Zugbindung',t.zb?'<b>aufgehoben</b>'+(paidRoute(t)?' – gilt für '+eSt(paidRoute(t).from)+' → '+eSt(paidRoute(t).to):''):'')+row('Travelynx',tlxImpLabel(t)))}
   ${late}${ref}${files}
   ${t.note?`<section class="dbox"><h3>Notiz</h3><p class="dnote">${esc(t.note)}</p></section>`:''}
   ${t.deleted?`<div class="stack dact"><button type="button" class="btn pri" data-drest>Ticket wiederherstellen</button><button type="button" class="btn danger" data-dkill>Endgültig löschen</button></div>`
-   :`<div class="stack dact"><button type="button" class="btn pri" data-dedit>Ticket bearbeiten</button><button type="button" class="btn danger" data-ddel>Löschen</button></div>`}`;
+   :`<div class="stack dact"><button type="button" class="btn danger" data-ddel>Ticket löschen</button></div>`}`;
  fitRoute(el.querySelector('.dhero'));
  if(t.deleted){const left=trashLeft(t);el.insertAdjacentHTML('afterbegin',`<div class="dtrash"><b>Im Papierkorb</b><span>Wird in ${left} ${left===1?'Tag':'Tagen'} endgültig gelöscht. Hol es zurück, wenn du es noch brauchst.</span></div>`)}
 }
@@ -784,7 +804,7 @@ $('#detail').addEventListener('click',async e=>{
  else if(b.dataset.dedit!==undefined)edit(t);
  else if(b.dataset.dshow!==undefined)openViewer(t.files,0,null,t);
  else if(b.dataset.df!==undefined)openViewer(t.files,+b.dataset.df,null,t);
- else if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('Buchungsnummer kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}}
+ else if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('Auftragsnummer kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}}
  else if(b.dataset.ddel!==undefined){toTrash('tickets',[t]);go('tickets');toast('Ticket '+t.from+' → '+t.to+' liegt jetzt im Papierkorb.',true)}
 });
 
@@ -1078,7 +1098,10 @@ function renderStats(){
     <div><span>Verloren</span><b style="color:var(--c-no)">${esc(eur(lost))}</b></div>
    </div></div>`:`<p style="color:var(--mut);margin:0">Keine ungenutzten Tickets.</p>`}
   <h3 class="sec">Verspätungen</h3>
-  ${late.length?`<div class="money"><span style="color:var(--mut);font-size:14px">${late.length} verspätete Fahrt${late.length>1?'en':''} · zusammen ${late.reduce((s,t)=>s+(+t.delay||0),0)} Minuten</span><div class="tot" style="color:var(--c-ok)">${esc(eur(cGot))}</div>
+  ${late.length?`<div class="money"><span style="color:var(--mut);font-size:14px">${late.length} verspätete Fahrt${late.length>1?'en':''} · zusammen ${late.reduce((s,t)=>s+(+t.delay||0),0)} Minuten</span>${(()=>{const pend=cOpen.reduce((s,t)=>s+compDue(t),0)+cReq.reduce((s,t)=>s+compDue(t),0);
+    return cGot>0?`<div class="tot" style="color:var(--c-ok)">${esc(eur(cGot))} <small>erhalten</small></div>${pend?`<div class="tot2" style="color:var(--c-ask)">+ ${esc(eur(pend))} noch offen</div>`:''}`
+     :pend?`<div class="tot" style="color:var(--c-ask)">${esc(eur(pend))} <small>möglich</small></div><div class="tot2">${cOpen.length?'noch nicht beantragt':'beantragt, noch nicht erhalten'}</div>`
+     :`<div class="tot" style="color:var(--mut)">${esc(eur(0))}</div><div class="tot2">Keine Entschädigung fällig (erst ab 60 Min.)</div>`})()}
    <div class="rows">
     <div><span>Entschädigung erhalten</span><b style="color:var(--c-ok)">${esc(eur(cGot))}</b></div>
     <div><span>Beantragt (${cReq.length})</span><b>${esc(eur(cReq.reduce((s,t)=>s+compDue(t),0)))}</b></div>
@@ -2040,30 +2063,32 @@ function cinDue(){ // Zug, der in den nächsten 30 Min. abfährt (oder vor bis z
  }
  return null;
 }
+// Erinnerung als schmale Zeile; antippen klappt Erklärung und Knöpfe auf. Einchecken ist dringend und gleich offen.
+const remBox=(cls,icon,title,short,text,btns,open)=>`<details class="rem ${cls}"${open?' open':''}><summary><span class="ri">${icon}</span><b>${title}</b>${short?`<span class="rs">${short}</span>`:''}<i class="rchev">›</i></summary><div class="rbody"><small>${text}</small><div class="rrow">${btns}</div></div></details>`;
 function renderRemind(){
  const box=$('#remind');if(!box)return;const out=[],now=Date.now();
  // 1. Einchecken
  const c=cinDue();
  if(c){const m=Math.round((c.l.depTs-now)/6e4);
-  out.push(`<div class="rem rcin" data-rk="${esc(c.key)}"><span class="ri">🚆</span><div><b>${esc(c.l.train)} · ab ${esc(c.l.from)} ${esc(c.l.dep)}</b><small>${m>0?'fährt in '+m+' Min.':m===0?'fährt jetzt':'sollte vor '+(-m)+' Min. abfahren'} – jetzt bei Travelynx einchecken?</small>
-   <div class="rrow">${tlxTrav?`<button type="button" class="btn pri" data-rcin="${esc(c.t.id)}|${c.i}">Jetzt einchecken</button>`:`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Travelynx öffnen ↗</a>`}<button type="button" class="btn" data-rlater="${esc(c.key)}" data-rms="${24*36e5}">Nicht jetzt</button></div></div></div>`)}
+  out.push(remBox('rcin','🚆',`${esc(c.l.train)} · ab ${esc(c.l.dep)}`,m>0?'in '+m+' Min.':m===0?'jetzt':'vor '+(-m)+' Min.',`Ab ${eSt(c.l.from)}. Jetzt bei Travelynx einchecken?`,
+   (tlxTrav?`<button type="button" class="btn pri" data-rcin="${esc(c.t.id)}|${c.i}">Jetzt einchecken</button>`:`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Travelynx öffnen ↗</a>`)+`<button type="button" class="btn" data-rlater="${esc(c.key)}" data-rms="${24*36e5}">Nicht jetzt</button>`,true))}
  // 2. Entschädigung
  const comp=tickets.filter(t=>stateOf(t)==='scanned'&&!t.comp&&compRate(+t.delay||0)&&compDue(t)&&pd(t.date)>now-365*864e5);
  if(comp.length&&!remOff('comp')){const sum=comp.reduce((a,t)=>a+compDue(t),0);
-  out.push(`<div class="rem"><span class="ri">💶</span><div><b>Entschädigung noch nicht beantragt</b><small>${comp.length===1?'1 Fahrt':comp.length+' Fahrten'} mit über 60 Min. Verspätung – zusammen ca. ${esc(eur(sum))}. Beantragen geht im DB Navigator unter „Fahrgastrechte“ (bis 1 Jahr nach der Fahrt). Danach im Ticket „Beantragt“ eintragen.</small>
-   <div class="rrow"><button type="button" class="btn pri" data-ropen="${esc(comp[0].id)}">${comp.length>1?'Erste ansehen':'Ansehen'}</button><button type="button" class="btn" data-rlater="comp" data-rms="${7*864e5}">Später</button></div></div></div>`)}
+  out.push(remBox('','💶','Entschädigung offen',esc(eur(sum)),`${comp.length===1?'1 Fahrt':comp.length+' Fahrten'} mit über 60 Min. Verspätung. Beantragen geht im DB Navigator unter „Fahrgastrechte“ (bis 1 Jahr nach der Fahrt). Danach im Ticket „Beantragt“ eintragen.`,
+   `<button type="button" class="btn pri" data-ropen="${esc(comp[0].id)}">${comp.length>1?'Erste ansehen':'Ansehen'}</button><button type="button" class="btn" data-rlater="comp" data-rms="${7*864e5}">Später</button>`))}
  // 3. Sicherung
  const lb=ls.get('zt.lastBackup',0),age=lb?Math.floor((now-lb)/864e5):null;
  if(tickets.length>=3&&(age==null||age>=30)&&!remOff('backup'))
-  out.push(`<div class="rem"><span class="ri">💾</span><div><b>${age==null?'Noch keine Sicherung':'Letzte Sicherung vor '+age+' Tagen'}</b><small>Eine ZIP-Sicherung mit allen Tickets und Dateien – falls mal etwas schiefgeht.</small>
-   <div class="rrow"><button type="button" class="btn pri" data-rbackup>Jetzt sichern</button><button type="button" class="btn" data-rlater="backup" data-rms="${14*864e5}">Später</button></div></div></div>`);
- const h=out.join('');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}
+  out.push(remBox('','💾',age==null?'Noch keine Sicherung':'Sicherung fällig',age==null?'':'vor '+age+' Tagen','Eine ZIP-Sicherung mit allen Tickets und Dateien – falls mal etwas schiefgeht.',
+   `<button type="button" class="btn pri" data-rbackup>Jetzt sichern</button><button type="button" class="btn" data-rlater="backup" data-rms="${14*864e5}">Später</button>`));
+ const h=out.join('');if(box.dataset.h!==h){const op=[...box.querySelectorAll('details')].map(d=>d.open);box.innerHTML=h;box.dataset.h=h;box.querySelectorAll('details').forEach((d,i)=>{if(op[i])d.open=true})}
 }
 $('#remind').addEventListener('click',async e=>{
  const l=e.target.closest('[data-rlater]');
  if(l){remSnooze(l.dataset.rlater,+l.dataset.rms);renderRemind();return}
  const o=e.target.closest('[data-ropen]');if(o){showTicket({id:o.dataset.ropen});return}
- if(e.target.closest('[data-rbackup]')){go('einstellungen');setTimeout(()=>{const d=$('#expZip').closest('details');if(d)d.open=true;$('#expZip').scrollIntoView({block:'center'})},80);return}
+ if(e.target.closest('[data-rbackup]')){go('einstellungen/daten');setTimeout(()=>{const d=$('#expZip').closest('details');if(d)d.open=true;$('#expZip').scrollIntoView({block:'center'})},80);return}
  const c=e.target.closest('[data-rcin]');
  if(c){const[id,i]=c.dataset.rcin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const lg=legs(t)[+i],tr=parseTrain(lg&&lg.train);if(!tr)return;
   go('travelynx');await tlxTravel({action:'checkin',train:tr,fromStation:lg.from,toStation:lg.to},'Eingecheckt in '+lg.train+'.');renderRemind()}
