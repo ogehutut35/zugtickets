@@ -359,6 +359,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none}
 .vinfo .vibook{font-weight:700;color:#fff}
 .vinfo .vibook:empty{display:none}
 .viawake{display:inline-flex;align-self:flex-start;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(63,184,120,.2);color:#7fe0a8!important;font-size:13px!important;font-weight:600}
+.vinfo{position:relative;cursor:pointer;padding-right:44px!important;-webkit-tap-highlight-color:transparent}
+.vichev{position:absolute;right:16px;top:6px;font:400 24px/1 sans-serif;font-style:normal;color:#aeb4bb;transform:rotate(90deg);transition:transform .2s}
+.vinfo.open .vichev{transform:rotate(-90deg)}
+.vinfo:not(.open) #viMeta,.vinfo:not(.open) #viBook,.vinfo:not(.open) #viLegs,.vinfo:not(.open) #viAwake{display:none!important}
+.vinfo:not(.open) b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vinfo.open .vishort{display:none}
+.vishort{font-size:14px!important}
 .viewer.ctrl .vbody{background:#fff;padding:12px}
 .viewer.ctrl .vbody img{background:#fff}
 .viewer.ctrl .vbody .vfile{color:#111318}
@@ -1189,12 +1196,14 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
  </div>
  <div class="viewer" id="viewer" hidden role="dialog" aria-label="Datei ansehen">
   <div class="vbar"><b id="vName"></b><span id="vCount"></span><button type="button" class="vbtn" id="vClose">Schließen</button></div>
-  <div class="vinfo" id="vInfo" hidden>
+  <div class="vinfo" id="vInfo" hidden role="button" tabindex="0" aria-expanded="false" aria-controls="viMore">
    <b id="viRoute"></b>
+   <span class="vishort" id="viShort"></span>
    <span id="viMeta"></span>
    <span class="vibook" id="viBook"></span>
    <div id="viLegs"></div>
    <span class="viawake" id="viAwake" hidden>Bildschirm bleibt an · Tipp: Helligkeit hochdrehen</span>
+   <i class="vichev" aria-hidden="true">›</i>
   </div>
   <div class="vbody" id="vBody"></div>
   <div class="vfoot">
@@ -1224,6 +1233,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=66"></script>
+<script src="app.js?v=67"></script>
 </body>
 </html>

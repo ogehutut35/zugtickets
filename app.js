@@ -486,7 +486,9 @@ function openViewer(list,idx,doc,ticket){
  const v=$('#viewer');v.classList.toggle('ctrl',!!vTicket);v.hidden=false;$('#vInfo').hidden=!vTicket;
  if(vTicket){
   const t=vTicket,d=pd(t.date);
-  $('#viRoute').textContent=t.from+' → '+t.to;
+  $('#viRoute').textContent=dSt(t.from)+' → '+dSt(t.to);
+  $('#viShort').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'',times(t),'Details anzeigen'].filter(Boolean).join(' · ');
+  $('#vInfo').classList.remove('open');$('#vInfo').setAttribute('aria-expanded','false');
   $('#viMeta').textContent=[d?d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'',times(t),t.time&&t.arr?fmtDur(spanMin(t.time,t.arr)):'',t.train,t.seat,t.cls==='1'?'1. Klasse':'2. Klasse',t.bc,t.zb?'Zugbindung aufgehoben':'',whoLabel(t),paxLabel(t)].filter(Boolean).join(' · ');
   $('#viBook').textContent=t.book?'Buchung '+t.book:'';
   $('#viLegs').innerHTML=legsHtml(t,'vlegs');
@@ -495,6 +497,9 @@ function openViewer(list,idx,doc,ticket){
  }
  showV();
 }
+function viToggle(){const e=$('#vInfo'),on=!e.classList.contains('open');e.classList.toggle('open',on);e.setAttribute('aria-expanded',on)}
+$('#vInfo').addEventListener('click',viToggle);
+$('#vInfo').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();viToggle()}});
 function closeViewer(){
  $('#viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}dropPdf();
  if(vTicket){letSleep();try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
