@@ -232,11 +232,11 @@ $('#syncInd').addEventListener('click',()=>{
 function showSync(){
  renderEnc();
  const ind=$('#syncInd'),w=$('#where');
- const n=pending();let k='ok',s='Online';
+ const n=pending();let k='ok',s='Gespeichert';
  if(!navigator.onLine||(user&&user.offline)){k='off';s='Offline'+(n?' · '+n+' warten':'')}
  else if(encLocked()){k='lock';s='Gesperrt'}
  else if(syncErr){k='err';s='Fehler'}
- else if(syncing||n){k='busy';s='Speichert…'}
+ else if(syncing||n){k='busy';s=n?'Speichert'+(n>1?' ('+n+')':'')+'…':'Gleicht ab…'}
  ind.className='st-'+k;ind.innerHTML='<i></i><span>'+s+'</span>';if(curView==='einstellungen'&&!mGrp)renderMehr();
  ind.title={ok:'Alles gespeichert und abgeglichen'+(lastSync?' ('+new Date(lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr)':'')+'. Antippen zum Aktualisieren.',off:'Kein Internet. Änderungen werden hochgeladen, sobald du wieder online bist.',err:'Abgleich fehlgeschlagen: '+syncErr+'. Antippen, um es erneut zu versuchen.',busy:'Änderungen werden hochgeladen …',lock:'Deine Daten sind verschlüsselt. Gib dein Verschlüsselungs-Passwort ein, um sie zu entsperren.'}[k];
  ind.setAttribute('aria-label',ind.title);
@@ -574,7 +574,8 @@ function route(){
  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v==='dokumente'?'einstellungen':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#title').textContent=v==='einstellungen'&&mGrp?MGRP[mGrp]:v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
  $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente'&&!(v==='einstellungen'&&mGrp);$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'||v==='einstellungen'?'‹ Mehr':'Abbrechen';
- $('#editBtn').hidden=!(v==='ticket'&&detailT()&&!detailT().deleted);if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
+ $('#editBtn').hidden=!(v==='ticket'&&detailT()&&!detailT().deleted);
+ document.querySelector('.app').classList.toggle('tight',!$('#tbBtn').hidden);if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
  if(v==='ticket')renderDetail();
  document.querySelector('.app').classList.toggle('adding',v==='neu');
  $('#main').scrollTop=0;

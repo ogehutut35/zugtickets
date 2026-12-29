@@ -766,7 +766,8 @@ label.vpaid{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;c
 .grpoff{display:none!important}
 #editBtn{width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}#editBtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mover{display:grid;gap:12px}
-#syncInd.st-ok span,#syncInd.st-busy span{display:none}#syncInd.st-ok,#syncInd.st-busy{padding:0;width:34px;justify-content:center}
+#syncInd span{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:479px){.app.tight #syncInd.st-ok span,.app.tight #syncInd.st-busy span{display:none}.app.tight #syncInd.st-ok,.app.tight #syncInd.st-busy{padding:0;width:34px;justify-content:center}.app.tight .ttl{min-width:0}.app.tight #title{overflow:hidden;text-overflow:ellipsis}}
 .nvia{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:10px;font-size:13px;color:#d5d9de}.nvia b{color:#fff;font-weight:700}.nvia b.free{opacity:.6}
 .nvia .xs{display:inline-flex;align-items:center;gap:4px;color:#aab0b8}.nvia .xs::before{content:"›";color:#aab0b8;margin-right:2px}.nvia .xs::after{content:"›";color:#aab0b8;margin-left:2px}.nvia .xs.short{color:#f3c14b}
 .tot small{font-size:15px;font-weight:600}.tot2{font-size:13px;color:var(--mut);margin-top:-2px}
@@ -1176,6 +1177,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 </body>
 </html>
