@@ -86,3 +86,7 @@ Unter **Mehr → Verschlüsselung** lässt sich einschalten, dass Tickets, Dokum
 Unter **Mehr → Daten sichern** lädt „Vollständige Sicherung herunterladen“ eine ZIP-Datei herunter: `zugtickets.json` (Tickets, Dokumente, Papierkorb) und alle Dateien im Ordner `dateien/`. Die ZIP-Datei ist **nicht verschlüsselt** und lässt sich auch am Computer öffnen.
 
 Unter **Mehr → Daten wiederherstellen** liest „Sicherung (.zip) auswählen“ sie wieder ein. Fehlende Einträge und Dateien werden ergänzt, ältere durch neuere ersetzt, nichts wird gelöscht. Das funktioniert auch mit einem anderen Konto.
+
+## Gutscheine
+
+Unter **Mehr → Gutscheine** lassen sich Gutscheine zentral ablegen: Bezeichnung, Wert, Restwert, Code (mit Kopieren-Knopf), PIN, Ablaufdatum, Herkunft, Foto/PDF und Notiz. Eingelöste und abgelaufene Gutscheine landen im Archiv. 30 Tage vor Ablauf erscheint eine Erinnerung. Gutscheine werden wie Dokumente gespeichert (Tabelle `documents`, `kind: 'voucher'`) – also verschlüsselt, abgeglichen, in der ZIP-Sicherung enthalten und mit Papierkorb.

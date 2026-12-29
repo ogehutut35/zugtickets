@@ -775,6 +775,17 @@ details.rem{display:block;padding:0}details.rem>summary{list-style:none;display:
 details.rem>summary b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rem .rs{font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
 .rem .rchev{font-style:normal;color:var(--mut);font-size:20px;transition:transform .15s}details.rem[open] .rchev{transform:rotate(90deg)}
 .rbody{padding:0 14px 14px 46px}.rbody small{display:block;color:var(--mut);font-size:13px;line-height:1.4}.rem.rcin .rs{color:var(--red)}
+.gadd{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border:2px dashed var(--line);border-radius:20px;background:var(--soft);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.gplus{flex:none;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,var(--acc-hi),var(--acc-lo));color:#fff;font:400 38px/56px sans-serif;text-align:center;box-shadow:0 8px 20px color-mix(in srgb,var(--red) 35%,transparent)}
+.gadd b{display:block;font-size:17px}.gadd small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+#gList{display:grid;gap:12px;margin-top:14px}.gsum{margin:0;color:var(--mut);font-size:14px}.gsum b{color:var(--ink)}
+.gcard{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 1px 2px var(--sh),0 4px 14px var(--sh);cursor:pointer;display:grid;gap:6px;border-left:5px solid var(--c-ok)}
+.gcard.gwarn{border-left-color:var(--c-warn)}.gcard.gold{border-left-color:var(--line);opacity:.75;box-shadow:none;background:var(--soft)}
+.gtop{display:flex;align-items:baseline;gap:10px}.gt{flex:1;min-width:0;font-size:16px}.gv{font-size:22px;font-weight:800;white-space:nowrap}
+.gsub{color:var(--mut);font-size:12px;margin-top:-4px}.gst{color:var(--mut);font-size:13px}.gsoon{color:var(--c-warn);font-weight:700}
+.gcode{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:6px 6px 6px 10px}.gcode .mono{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;letter-spacing:.5px}
+.gold .gcode{background:var(--card)}.garc{margin-top:6px}.garc .gcard{margin-top:10px}
+.gused{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -952,6 +963,41 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
    <div id="docList"></div>
   </section>
 
+  <!-- Gutscheine -->
+  <section class="view" id="v-gutscheine">
+   <button type="button" class="gadd" id="gAdd"><span class="gplus">+</span><span><b>Gutschein hinzufügen</b><small>Code, Wert, Ablaufdatum, Foto oder PDF</small></span></button>
+   <div id="gList"></div>
+  </section>
+  <section class="view" id="v-gutschein">
+   <form id="gFrm" novalidate>
+    <div class="fg gform">
+     <p class="full dtrash" id="gTrashNote" hidden><b>Im Papierkorb</b><span>Stell ihn unter Mehr → Daten &amp; Sicherung → Papierkorb wieder her.</span></p>
+     <label class="full">Bezeichnung<input id="g-title" list="dlGut" autocomplete="off" placeholder="z. B. DB-Reisegutschein"></label>
+     <label>Wert (€)<input id="g-value" inputmode="decimal" placeholder="25,00"></label>
+     <label>Restwert (€)<input id="g-rest" inputmode="decimal" placeholder="falls teils genutzt"></label>
+     <label class="full">Gutscheincode<input id="g-code" autocomplete="off" autocapitalize="characters" spellcheck="false" class="mono" placeholder="z. B. ABCD-1234-EFGH"></label>
+     <label>PIN / Sicherheitscode<input id="g-pin" autocomplete="off" spellcheck="false" placeholder="optional"></label>
+     <label>Gültig bis<input id="g-until" type="date"></label>
+     <label class="full">Woher?<input id="g-from" autocomplete="off" placeholder="z. B. Entschädigung ICE 845, Geschenk"></label>
+     <div class="full">
+      <span class="flabel">Foto oder PDF vom Gutschein <small>(optional)</small></span>
+      <div class="flist" id="gFileBox"></div>
+      <label class="btn addf" id="gFileL">+ Foto oder Datei hinzufügen<input id="gIn" type="file" accept="image/*,application/pdf" hidden></label>
+      <p class="busy" id="gBusy" hidden>Datei wird vorbereitet …</p>
+     </div>
+     <label class="full">Notiz<textarea id="g-note" placeholder="z. B. nur für Fernverkehr, nicht mit anderen Gutscheinen kombinierbar"></textarea></label>
+     <label class="sw full"><span>Eingelöst<small>Kommt dann ins Archiv</small></span><input id="g-isUsed" type="checkbox" role="switch"></label>
+     <div class="full gused" id="gUsedBox" hidden>
+      <label>Eingelöst am<input id="g-used" type="date"></label>
+      <label>Wofür?<input id="g-usedFor" autocomplete="off" placeholder="z. B. Ticket Köln → Berlin"></label>
+     </div>
+     <p class="err full" id="gErr"></p>
+     <button type="submit" class="btn pri full" id="gSave">Gutschein speichern</button>
+     <button type="button" class="btn danger full" id="gDel" hidden>Gutschein löschen</button>
+    </div>
+   </form>
+  </section>
+
   <!-- Statistik -->
   <!-- Ticket-Details -->
   <section class="view" id="v-ticket"><div id="detail"></div></section>
@@ -1014,6 +1060,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
   <section class="view" id="v-einstellungen">
    <nav class="mover" id="mOver" aria-label="Bereiche">
     <a class="box mlink" href="#dokumente"><span class="mli"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="mlt"><b>Dokumente</b><small id="docCount">BahnCard, Rechnungen und andere Dateien</small></span><span class="chev">›</span></a>
+    <a class="box mlink" href="#gutscheine"><span class="mli"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg></span><span class="mlt"><b>Gutscheine</b><small id="mgGut"></small></span><span class="chev">›</span></a>
     <a class="box mlink" href="#einstellungen/konto"><span class="mli"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><span class="mlt"><b>Konto &amp; Abgleich</b><small id="mgKonto"></small></span><span class="chev">›</span></a>
     <a class="box mlink" href="#einstellungen/sicherheit"><span class="mli"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="mlt"><b>Sicherheit</b><small id="mgSich"></small></span><span class="chev">›</span></a>
     <a class="box mlink" href="#einstellungen/daten"><span class="mli"><svg viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></span><span class="mlt"><b>Daten &amp; Sicherung</b><small id="mgDaten"></small></span><span class="chev">›</span></a>
@@ -1163,7 +1210,7 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
   </div>
  </div>
 
- <datalist id="dlSt"></datalist><datalist id="dlPpl"></datalist>
+ <datalist id="dlGut"><option value="DB-Reisegutschein"><option value="DB-Gutschein (Fahrgastrechte)"><option value="DB eCoupon"><option value="Geschenkgutschein"><option value="Rabattcode"></datalist><datalist id="dlSt"></datalist><datalist id="dlPpl"></datalist>
  <div id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Rückgängig</button></div>
 
  <nav class="tabs" aria-label="Hauptnavigation">
@@ -1177,6 +1224,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 </body>
 </html>

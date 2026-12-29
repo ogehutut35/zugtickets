@@ -86,10 +86,10 @@ const CFG=window.ZT_CONFIG||{};
 const sb=(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
 const K={list:'zt.tickets',docs:'zt.docs',queue:'zt.queue',owner:'zt.owner',up:'zt.uploads',fdel:'zt.fdel'};
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let docs=[],allT=[],allD=[],user=null,syncing=false,lastSync=0,syncErr='',docErr='';
+let docs=[],vouchers=[],allT=[],allD=[],user=null,syncing=false,lastSync=0,syncErr='',docErr='';
 let queue=ls.get(K.queue,[]),uploads=ls.get(K.up,[]),fdel=ls.get(K.fdel,[]);
 const TB={tickets:{get:()=>allT,set:a=>{allT=a;derive()}},documents:{get:()=>allD,set:a=>{allD=a;derive()}}};
-function derive(){tickets=allT.filter(t=>!t.deleted);docs=allD.filter(d=>!d.deleted)}
+function derive(){tickets=allT.filter(t=>!t.deleted);docs=allD.filter(d=>!d.deleted&&d.kind!=='voucher');vouchers=allD.filter(d=>!d.deleted&&d.kind==='voucher')}
 function setAll(t,d){allT=t;allD=d;derive()}
 const tbOf=o=>o.tb||'tickets';
 const opId=o=>o.op==='up'?o.t.id:o.id;
@@ -539,7 +539,7 @@ $('#vDel').addEventListener('click',async()=>{
 });
 
 /* ---------- Navigation ---------- */
-const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Mehr'};
+const VIEWS={ticket:'Ticket',tickets:'Tickets',travelynx:'Travelynx',dokumente:'Dokumente',gutscheine:'Gutscheine',gutschein:'Gutschein',neu:'Neues Ticket',statistik:'Statistik',einstellungen:'Mehr'};
 let curView='',leaveOk=false,asking=false,mGrp='';
 const MGRP={konto:'Konto & Abgleich',sicherheit:'Sicherheit',daten:'Daten & Sicherung',darstellung:'Darstellung'};
 // „Mehr“: Übersicht oder eine Unterseite (Konto, Sicherheit, Daten, Darstellung)
@@ -556,24 +556,28 @@ function renderMehr(){
  set('mgSich',enc==null?'Verschlüsselung':enc?'Verschlüsselung an':'Verschlüsselung aus');
  set('mgDaten',(age==null?'Noch keine Sicherung':age===0?'Heute gesichert':'Gesichert vor '+age+(age===1?' Tag':' Tagen'))+(tr?' · Papierkorb: '+tr:''));
  set('mgDarst','Farbschema, Bildqualität');
+ {const a=vouchers.filter(vActive),sum=a.reduce((x,v)=>x+vVal(v),0),soon=a.filter(v=>{const d=vDays(v);return d!=null&&d<=30}).length;
+  set('mgGut',a.length?a.length+(a.length===1?' Gutschein':' Gutscheine')+' · '+eur(sum)+(soon?' · '+soon+' läuft bald ab':''):'Noch keine Gutscheine');}
 }
 function route(){
  let v=location.hash.slice(1);if(v.startsWith('t/')){detailId=decodeURIComponent(v.slice(2));v='ticket'}
+ let gid=null;if(v.startsWith('gutschein/')){gid=decodeURIComponent(v.slice(10));v='gutschein'}
  let g='';if(v.startsWith('einstellungen/')){g=v.slice(14);v='einstellungen';if(!MGRP[g])g=''}
  if(!VIEWS[v])v='tickets';
  // Formular mit ungespeicherten Eingaben verlassen? Erst nachfragen.
- if(curView==='neu'&&v!=='neu'&&!leaveOk&&formDirty()){
-  const target=location.hash;history.replaceState(null,'','#neu');
-  if(!asking){asking=true;askLeave().then(ok=>{asking=false;if(ok){leaveOk=true;location.hash=target}})}
+ if(((curView==='neu'&&v!=='neu'&&formDirty())||(curView==='gutschein'&&gDirty()&&location.hash!==gHash))&&!leaveOk){
+  const target=location.hash,back=curView==='neu'?'#neu':gHash;history.replaceState(null,'',back);
+  if(!asking){asking=true;(curView==='neu'?askLeave():askLeaveG()).then(ok=>{asking=false;if(ok){leaveOk=true;location.hash=target}})}
   return}
  leaveOk=false;curView=v;mGrp=v==='einstellungen'?g:'';showGrp();
+ if(v==='gutscheine')renderVouchers();if(v==='gutschein')openVoucher(gid);
  if(v!=='neu'||!editing)dropUnsaved();
  if(v==='neu'&&!editing)fillForm(null);
  if(v!=='neu')editing=null;
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v==='dokumente'?'einstellungen':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- $('#title').textContent=v==='einstellungen'&&mGrp?MGRP[mGrp]:v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
- $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente'&&!(v==='einstellungen'&&mGrp);$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'||v==='einstellungen'?'‹ Mehr':'Abbrechen';
+ document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===(v==='ticket'?(detailT()&&detailT().deleted?'einstellungen':'tickets'):v==='dokumente'||v==='gutscheine'||v==='gutschein'?'einstellungen':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ $('#title').textContent=v==='einstellungen'&&mGrp?MGRP[mGrp]:v==='gutschein'?(gEdit?'Gutschein':'Neuer Gutschein'):v==='neu'&&editing?'Ticket bearbeiten':v==='ticket'&&detailT()&&detailT().deleted?'Papierkorb':VIEWS[v];
+ $('#subT').hidden=v!=='tickets';if(v==='tickets')requestAnimationFrame(placeNotch);$('#tbBtn').hidden=v!=='neu'&&v!=='ticket'&&v!=='dokumente'&&v!=='gutscheine'&&v!=='gutschein'&&!(v==='einstellungen'&&mGrp);$('#tbBtn').textContent=v==='ticket'?'‹ Zurück':v==='dokumente'||v==='einstellungen'||v==='gutscheine'?'‹ Mehr':'Abbrechen';
  $('#editBtn').hidden=!(v==='ticket'&&detailT()&&!detailT().deleted);
  document.querySelector('.app').classList.toggle('tight',!$('#tbBtn').hidden);if(v==='travelynx'&&typeof renderTlxView==='function')renderTlxView();
  if(v==='ticket')renderDetail();
@@ -584,7 +588,8 @@ function route(){
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 window.addEventListener('hashchange',route);
 $('#tbBtn').addEventListener('click',async()=>{
- if(location.hash==='#dokumente'||location.hash.startsWith('#einstellungen/'))return go('einstellungen');
+ if(location.hash==='#dokumente'||location.hash==='#gutscheine'||location.hash.startsWith('#einstellungen/'))return go('einstellungen');
+ if(location.hash.startsWith('#gutschein/'))return go('gutscheine');
  if(location.hash==='#neu'&&formDirty()){if(!await askLeave())return;leaveOk=true}
  if(!editing&&location.hash.startsWith('#t/')){const t=detailT();if(t&&t.deleted)return goTrash()}
  const back=editing&&location.hash==='#neu'?'t/'+encodeURIComponent(editing.id):'tickets';editing=null;go(back)});
@@ -1299,17 +1304,18 @@ function renderTrash(){
  if(!items.length){el.innerHTML='<p class="tnone">Leer. Gelöschte Tickets und Dokumente landen hier und werden nach '+TRASH_DAYS+' Tagen endgültig entfernt.</p>';return}
  el.innerHTML=items.map(({tb,x})=>{
   const left=Math.max(0,TRASH_DAYS-Math.floor((Date.now()-x.deleted)/864e5));
-  const name=tb==='documents'?(x.title||(x.file&&x.file.name)||'Dokument'):x.from+' → '+x.to;
-  const what=tb==='documents'?'Dokument':'Ticket '+(pd(x.date)?pd(x.date).toLocaleDateString('de-DE'):'');
-  const th=tb==='documents'&&x.file?thumbHtml(x.file):'<span class="ftag">'+(tb==='documents'?'DOK':'TICKET')+'</span>';
+  const gv=x.kind==='voucher';
+  const name=tb==='documents'?(x.title||(x.file&&x.file.name)||(gv?'Gutschein':'Dokument'))+(gv&&x.value?' · '+eur(x.value):''):x.from+' → '+x.to;
+  const what=tb==='documents'?(gv?'Gutschein':'Dokument'):'Ticket '+(pd(x.date)?pd(x.date).toLocaleDateString('de-DE'):'');
+  const th=tb==='documents'&&x.file?thumbHtml(x.file):'<span class="ftag">'+(tb==='documents'?(gv?'GUT':'DOK'):'TICKET')+'</span>';
   return `<div class="titem" data-tb="${tb}" data-id="${esc(x.id)}"><button type="button" class="topen" data-o aria-label="${tb==='documents'?'Dokument ansehen':'Ticket-Details ansehen'}"><span class="th">${th}</span><span class="fn"><b>${esc(name)}</b><small>${esc(what)} · noch ${left} ${left===1?'Tag':'Tage'}</small></span><span class="chev">›</span></button><button type="button" class="tbtn" data-r>Zurückholen</button><button type="button" class="tbtn tx" data-x aria-label="Endgültig löschen">✕</button></div>`;
  }).join('');
 }
 $('#trashList').addEventListener('click',async e=>{
  const row=e.target.closest('.titem');if(!row)return;
  const tb=row.dataset.tb,x=(tb==='documents'?allD:allT).find(i=>i.id===row.dataset.id);if(!x)return;
- if(e.target.closest('[data-o]')){if(tb==='tickets')showTicket(x);else if(x.file)openViewer([x.file],0,null,null);return}
- if(e.target.closest('[data-r]')){restore(tb,x);toast((tb==='documents'?'Dokument':'Ticket')+' ist zurück.')}
+ if(e.target.closest('[data-o]')){if(tb==='tickets')showTicket(x);else if(x.kind==='voucher')go('gutschein/'+encodeURIComponent(x.id));else if(x.file)openViewer([x.file],0,null,null);return}
+ if(e.target.closest('[data-r]')){restore(tb,x);toast((tb==='documents'?(x.kind==='voucher'?'Gutschein':'Dokument'):'Ticket')+' ist zurück.')}
  const b=e.target.closest('[data-x]');
  if(b){if(!await confirmDlg('Endgültig löschen?','„'+(tb==='documents'?(x.title||(x.file&&x.file.name)||'Dokument'):x.from+' → '+x.to)+'“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.','Ja, endgültig löschen'))return;
   hardDelete(tb,x);toast('Endgültig gelöscht.')}
@@ -1405,7 +1411,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#main').addEventListener('scroll',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)},{passive:true});
 window.addEventListener('resize',()=>{if(stBox&&!stBox.hidden&&stInp)stShow(stInp)});
-function renderAll(){renderTickets();if(typeof renderTlxImp==='function')try{renderTlxImp()}catch(e){}if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
+function renderAll(){renderTickets();if(typeof renderVouchers==='function'&&$('#v-gutscheine').classList.contains('on'))try{renderVouchers()}catch(e){}if(typeof renderTlxImp==='function')try{renderTlxImp()}catch(e){}if(typeof renderTlxView==='function'&&$('#v-travelynx').classList.contains('on'))renderTlxView();if($('#v-ticket').classList.contains('on'))renderDetail();renderStats();renderDocs();renderTrash();renderStations()}
 
 /* ---------- Verschlüsselung: Einrichten, Entsperren, Passwort ändern ---------- */
 function renderEnc(){
@@ -2022,6 +2028,87 @@ setInterval(()=>{if(!document.hidden)tlxFetch()},2*60000);
 window.addEventListener('online',()=>tlxFetch());
 renderTlxBox();tlxFetch();
 
+/* ---------- Gutscheine ----------
+ Liegen verschlüsselt wie Dokumente (Tabelle „documents“, kind:'voucher'): Abgleich, ZIP-Sicherung und Papierkorb gelten auch hier. */
+const vVal=v=>{const r=num(v.rest);return r!==''&&!Number.isNaN(r)?r:(+v.value||0)};
+const vDays=v=>v.until?Math.round((pd(v.until)-pd(today()))/864e5):null;
+const vExpired=v=>{const d=vDays(v);return d!=null&&d<0};
+const vActive=v=>!v.used&&!vExpired(v);
+function vCard(v){
+ const d=vDays(v),soon=vActive(v)&&d!=null&&d<=30;
+ const st=v.used?`eingelöst am ${esc(fmtD(v.used))}${v.usedFor?' · '+esc(v.usedFor):''}`:vExpired(v)?`abgelaufen am ${esc(fmtD(v.until))}`:v.until?(soon?`<span class="gsoon">läuft ${d===0?'heute':d===1?'morgen':'in '+d+' Tagen'} ab</span> · bis ${esc(fmtD(v.until))}`:`gültig bis ${esc(fmtD(v.until))}`):'ohne Ablaufdatum';
+ return`<div class="gcard${v.used||vExpired(v)?' gold':''}${soon?' gwarn':''}" data-g="${esc(v.id)}">
+  <div class="gtop"><b class="gt">${esc(v.title||'Gutschein')}</b><span class="gv">${vVal(v)?esc(eur(vVal(v))):''}</span></div>
+  ${num(v.rest)!==''&&+v.value&&num(v.rest)!==+v.value?`<small class="gsub">von ursprünglich ${esc(eur(v.value))}</small>`:''}
+  ${v.code?`<div class="gcode"><span class="mono">${esc(v.code)}</span><button type="button" class="copy" data-gcopy="${esc(v.code)}">Kopieren</button></div>`:''}
+  <small class="gst">${st}${v.from?' · '+esc(v.from):''}${v.file?' · 📎':''}</small></div>`;
+}
+function renderVouchers(){
+ const el=$('#gList');if(!el)return;
+ const act=vouchers.filter(vActive).sort((a,b)=>(a.until||'9999').localeCompare(b.until||'9999'));
+ const arc=vouchers.filter(v=>!vActive(v)).sort((a,b)=>(b.used||b.until||'').localeCompare(a.used||a.until||''));
+ const sum=act.reduce((x,v)=>x+vVal(v),0);
+ el.innerHTML=(act.length?`<p class="gsum">${act.length} ${act.length===1?'Gutschein':'Gutscheine'} · zusammen <b>${esc(eur(sum))}</b></p>${act.map(vCard).join('')}`
+  :`<div class="empty"><h3>Noch keine Gutscheine</h3><p>Tippe oben auf „+“, um deinen ersten Gutschein einzutragen – mit Code, Wert und Ablaufdatum.</p></div>`)
+  +(arc.length?`<details class="box hidbox garc"><summary><h3>Archiv (${arc.length})</h3><i>›</i></summary><p class="hint2">Eingelöste und abgelaufene Gutscheine.</p>${arc.map(vCard).join('')}</details>`:'');
+}
+$('#gList').addEventListener('click',async e=>{
+ const c=e.target.closest('[data-gcopy]');
+ if(c){try{await navigator.clipboard.writeText(c.dataset.gcopy);toast('Gutscheincode kopiert.')}catch(err){toast('Kopieren wurde vom Browser blockiert.')}return}
+ const g=e.target.closest('[data-g]');if(g)go('gutschein/'+encodeURIComponent(g.dataset.g));
+});
+$('#gAdd').addEventListener('click',()=>go('gutschein/neu'));
+
+// Formular
+let gEdit=null,gFile=null,gAdded=[],gSnapV='',gHash='';
+const GF=['title','value','rest','code','pin','until','from','note','used','usedFor'];
+function gSnap(){return JSON.stringify([GF.map(k=>$('#g-'+k).value),$('#g-isUsed').checked,gFile&&gFile.id])}
+const gDirty=()=>curView==='gutschein'&&!!gSnapV&&gSnap()!==gSnapV;
+const askLeaveG=()=>confirmDlg(gEdit?'Änderungen verwerfen?':'Gutschein verwerfen?',gEdit?'Du hast den Gutschein geändert, aber noch nicht gespeichert.':'Der neue Gutschein ist noch nicht gespeichert.','Ja, verwerfen');
+function gDropUnsaved(){if(gAdded.length){removeFiles(gAdded);gAdded=[]}}
+function openVoucher(id){
+ gDropUnsaved();
+ gEdit=id&&id!=='neu'?allD.find(d=>d.id===id&&d.kind==='voucher')||null:null;
+ const v=gEdit||{};
+ for(const k of GF){let x=v[k]??'';if((k==='value'||k==='rest')&&x!=='')x=String(x).replace('.',',');$('#g-'+k).value=x}
+ $('#g-isUsed').checked=!!v.used;gSyncUsed();
+ gFile=v.file||null;gRenderFile();
+ $('#gErr').textContent='';$('#gDel').hidden=!gEdit;$('#gSave').textContent=gEdit?'Änderungen speichern':'Gutschein speichern';
+ $('#gTrashNote').hidden=!(gEdit&&gEdit.deleted);
+ $('#title').textContent=gEdit?'Gutschein':'Neuer Gutschein';
+ gHash=location.hash;gSnapV=gSnap();
+}
+function gSyncUsed(){const on=$('#g-isUsed').checked;$('#gUsedBox').hidden=!on;if(on&&!$('#g-used').value)$('#g-used').value=today()}
+$('#g-isUsed').addEventListener('change',gSyncUsed);
+function gRenderFile(){
+ $('#gFileBox').innerHTML=gFile?`<div class="fitem"><button type="button" class="fopen" data-gf><span class="th">${thumbHtml(gFile)}</span><span class="fn"><b>${esc(gFile.name)}</b><small>${esc(fmtSize(gFile.size))}</small></span></button><button type="button" class="frm" data-gfrm aria-label="Datei entfernen">✕</button></div>`:'';
+ $('#gFileL').hidden=!!gFile;
+}
+$('#gFileBox').addEventListener('click',e=>{
+ if(e.target.closest('[data-gfrm]')){if(gAdded.includes(gFile)){removeFiles([gFile]);gAdded=gAdded.filter(x=>x!==gFile)}gFile=null;gRenderFile();return}
+ if(e.target.closest('[data-gf]')&&gFile)openViewer([gFile],0,null,null);
+});
+$('#gIn').addEventListener('change',async e=>{$('#gBusy').hidden=false;await pickFiles(e.target,f=>{if(gFile&&gAdded.includes(gFile)){removeFiles([gFile]);gAdded=gAdded.filter(x=>x!==gFile)}gFile=f;gAdded.push(f);gRenderFile()});$('#gBusy').hidden=true});
+$('#gFrm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!store)return;
+ const v={};for(const k of GF)v[k]=$('#g-'+k).value.trim();
+ if(!v.title){$('#gErr').textContent='Bitte eine Bezeichnung eintragen, z. B. „DB-Reisegutschein“.';return}
+ v.value=num(v.value);v.rest=num(v.rest);
+ if(Number.isNaN(v.value)||Number.isNaN(v.rest)){$('#gErr').textContent='Ein Betrag ist keine Zahl.';return}
+ if(!$('#g-isUsed').checked){v.used='';v.usedFor=''}else if(!v.used)v.used=today();
+ const old=gEdit,oldFile=old&&old.file;
+ const d={...(old||{}),...v,kind:'voucher',file:gFile||null,id:old?old.id:uid(),created:old?.created||Date.now(),updated:Date.now()};
+ if(!d.file)delete d.file;
+ await docStore.save(d);
+ if(oldFile&&(!gFile||oldFile.path!==gFile.path))removeFiles([oldFile]);
+ gAdded=[];gSnapV=gSnap();
+ toast(old?'Gutschein gespeichert.':'Gutschein hinzugefügt.');go('gutscheine');
+});
+$('#gDel').addEventListener('click',async()=>{
+ if(!gEdit)return;
+ if(!await confirmDlg('Gutschein löschen?','„'+(gEdit.title||'Gutschein')+'“ wandert in den Papierkorb und kann dort 30 Tage lang wiederhergestellt werden.','Ja, löschen'))return;
+ const v=gEdit;gDropUnsaved();gSnapV='';toTrash('documents',[v]);go('gutscheine');toast('„'+(v.title||'Gutschein')+'“ liegt jetzt im Papierkorb.',true);
+});
 renderAll();route();initAuth();
 
 /* ---------- Offline-Fähigkeit ---------- */
@@ -2078,6 +2165,10 @@ function renderRemind(){
  if(comp.length&&!remOff('comp')){const sum=comp.reduce((a,t)=>a+compDue(t),0);
   out.push(remBox('','💶','Entschädigung offen',esc(eur(sum)),`${comp.length===1?'1 Fahrt':comp.length+' Fahrten'} mit über 60 Min. Verspätung. Beantragen geht im DB Navigator unter „Fahrgastrechte“ (bis 1 Jahr nach der Fahrt). Danach im Ticket „Beantragt“ eintragen.`,
    `<button type="button" class="btn pri" data-ropen="${esc(comp[0].id)}">${comp.length>1?'Erste ansehen':'Ansehen'}</button><button type="button" class="btn" data-rlater="comp" data-rms="${7*864e5}">Später</button>`))}
+ // Gutschein läuft bald ab
+ for(const v of vouchers.filter(vActive)){const d=vDays(v);if(d==null||d>30||remOff('gx|'+v.id))continue;
+  out.push(remBox('','🎟️','Gutschein läuft ab',d===0?'heute':d===1?'morgen':'in '+d+' Tagen',`„${esc(v.title||'Gutschein')}“${vVal(v)?' über '+esc(eur(vVal(v))):''} ist nur noch bis ${esc(fmtD(v.until))} gültig.`,
+   `<button type="button" class="btn pri" data-rgut="${esc(v.id)}">Ansehen</button><button type="button" class="btn" data-rlater="gx|${esc(v.id)}" data-rms="${7*864e5}">Später</button>`))}
  // 3. Sicherung
  const lb=ls.get('zt.lastBackup',0),age=lb?Math.floor((now-lb)/864e5):null;
  if(tickets.length>=3&&(age==null||age>=30)&&!remOff('backup'))
@@ -2089,6 +2180,7 @@ $('#remind').addEventListener('click',async e=>{
  const l=e.target.closest('[data-rlater]');
  if(l){remSnooze(l.dataset.rlater,+l.dataset.rms);renderRemind();return}
  const o=e.target.closest('[data-ropen]');if(o){showTicket({id:o.dataset.ropen});return}
+ const gu=e.target.closest('[data-rgut]');if(gu){go('gutschein/'+encodeURIComponent(gu.dataset.rgut));return}
  if(e.target.closest('[data-rbackup]')){go('einstellungen/daten');setTimeout(()=>{const d=$('#expZip').closest('details');if(d)d.open=true;$('#expZip').scrollIntoView({block:'center'})},80);return}
  const c=e.target.closest('[data-rcin]');
  if(c){const[id,i]=c.dataset.rcin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const lg=legs(t)[+i],tr=parseTrain(lg&&lg.train);if(!tr)return;
@@ -2109,5 +2201,7 @@ async function takeShare(){
  }catch(e){console.error(e)}finally{shareBusy=false}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(takeShare,300)});
+
+
 
 }
