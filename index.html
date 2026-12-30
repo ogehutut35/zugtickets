@@ -793,6 +793,8 @@ details.rem>summary b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overf
 .gcode{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:6px 6px 6px 10px}.gcode .mono{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;letter-spacing:.5px}
 .gold .gcode{background:var(--card)}.garc{margin-top:6px}.garc .gcard{margin-top:10px}
 .gused{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.cinb.cindone{opacity:.6}.cinb.cindone .go{color:var(--c-ok)}
+.nxleg p{margin:4px 0 12px}
 /* Rückmeldung: Ladebalken und Knöpfe */
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent 0,var(--red) 30%,var(--acc-hi) 50%,transparent 80%) 0 0/50% 100% repeat-x}
 html.loading::before{opacity:1;animation:loadbar 1s linear infinite}
@@ -1233,6 +1235,6 @@ body.tlxbusy #tlxLive .cinb,body.tlxbusy #tlxLive #cinGo,body.tlxbusy #tlxLive .
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
 </body>
 </html>

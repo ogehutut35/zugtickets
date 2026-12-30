@@ -1635,6 +1635,9 @@ function tlxLiveHtml(){
   <div class="rt"><h2>${esc(j.from)}</h2><div class="arrow"></div><h2 class="r">${esc(j.to||'?')}</h2></div>
   <div class="info"><span>ab ${tm(j.dr,j.dp,dDep)}</span>${j.to?`<span>an ${tm(j.ar,j.ap,dArr)}</span>`:''}${t&&t.seat?`<span>Platz <b>${esc(t.seat)}</b></span>`:''}</div>
   ${t?(t.files&&t.files.length?`<button type="button" class="show" data-tshow="${esc(t.id)}">${CLIP}Ticket zeigen</button>`:`<button type="button" class="show" data-topen="${esc(t.id)}">Ticket öffnen</button>`):''}</div>
+  ${(()=>{const nx=nextLegNow();if(!nx||!tlxTrav)return'';const ch=nx.prev.arrTs&&nx.l.depTs?Math.round((nx.l.depTs-nx.prev.arrTs)/6e4):null;
+   return`<section class="dbox nxleg"><h3>Nächster Zug · Teilstrecke ${nx.i+1} von ${nx.n}</h3><p><b>${esc(nx.l.train)}</b> ab ${esc(dSt(nx.l.from))} ${esc(nx.l.dep||'')} → ${esc(dSt(nx.l.to))} ${esc(nx.l.arr||'')}${ch!=null?`<br><small>Umstieg: ${ch} Min.</small>`:''}</p>
+    <button type="button" class="btn pri full" data-cin="${esc(nx.t.id)}|${nx.i}">Umsteigen &amp; einchecken</button><p class="hint2" style="margin:8px 0 0">Checkt dich in ${esc(dSt(nx.prev.to))} aus ${esc(nx.prev.train)} aus und in ${esc(nx.l.train)} ein. Tippe erst, wenn du wirklich umsteigst.</p></section>`})()}
   ${stops.length||j.to?`<section class="dbox"><h3>Nächste Halte</h3><ul class="stops">${stops.slice(0,6).map(x=>li(x.name,x.p,x.r)).join('')}${stops.length>6?`<li><span></span><span class="mut">… ${stops.length-6} weitere</span><span></span></li>`:''}${j.to?li(j.to,j.ap&&new Date(j.ap),j.ar&&new Date(j.ar),true):''}</ul></section>`:''}${tlxActHtml(j)}`;
 }
 function tlxHistHtml(){
@@ -1774,7 +1777,7 @@ function cinHtml(){
  const rows=list.flatMap(t=>legs(t).map((l,i)=>({t,l,i})));
  const fail=tlxProg&&tlxProg.state!=='ok'?tlxProgHtml():tlxFail?`<div class="cinfail"><b>Einchecken hat nicht geklappt</b><p>${esc(tlxFail)}</p><a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Stattdessen bei Travelynx einchecken ↗</a><button type="button" class="linkbtn" data-cfx>Hinweis ausblenden</button></div>`:'';
  return`<section class="cin"><h3>Einchecken</h3>${fail}${rows.length?'':'<p class="hint2">Heute steht kein Ticket an. Du kannst unten trotzdem jeden Zug eintragen.</p>'}
-  ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train);return`<button type="button" class="cinb" data-cin="${esc(t.id)}|${i}" ${tr?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(l.from)} → ${esc(l.to)}</b><small>${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${tr?'Einchecken':''}</span></button>`}).join('')}
+  ${rows.map(({t,l,i})=>{const tr=parseTrain(l.train),L=impLegs(t),dn=L[i]&&tlxLog.some(j=>tlxSameLeg(j,t,L[i])),n=legs(t).length;return`<button type="button" class="cinb${dn?' cindone':''}" data-cin="${esc(t.id)}|${i}" ${tr&&!dn?'':'disabled'}><span class="ft"><b>${esc(l.train||'Zug ohne Nummer')} · ${esc(dSt(l.from))} → ${esc(dSt(l.to))}</b><small>${n>1?(i+1)+'. von '+n+' Teilstrecken · ':''}${tr?(l.dep?'ab '+esc(l.dep)+' Uhr':'Abfahrtszeit fehlt'):'Trag im Ticket die Zugnummer ein, z. B. „ICE 845“.'}</small></span><span class="go">${dn?'✓ erledigt':tr?'Einchecken':''}</span></button>`}).join('')}
   <details class="cinm"><summary>Anderen Zug einchecken</summary><div class="fg">
    <label class="full">Zug (Typ + Nummer)<input id="cinTrain" placeholder="z. B. ICE 845 oder RE 10213" autocomplete="off"></label>
    <label>Ab<input id="cinFrom" data-st autocomplete="off"></label><label>Bis (optional)<input id="cinTo" data-st autocomplete="off"></label>
@@ -1792,8 +1795,7 @@ let undoArmed=0;
 $('#tlxLive').addEventListener('click',async e=>{
  if(e.target.closest('[data-cfx]')){tlxFail='';tlxProg=null;renderTlxView();return}
  const c=e.target.closest('[data-cin]');
- if(c){const[id,i]=c.dataset.cin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const l=legs(t)[+i],tr=parseTrain(l&&l.train);if(!tr)return;
-  await tlxTravel({action:'checkin',train:tr,fromStation:l.from,toStation:l.to},'Eingecheckt in '+l.train+'.');return}
+ if(c){const[id,i]=c.dataset.cin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;await cinLeg(t,+i);return}
  if(e.target.closest('#cinGo')){const tr=parseTrain($('#cinTrain').value),from=$('#cinFrom').value.trim(),to=$('#cinTo').value.trim();
   if(!tr){toast('Zug bitte als Typ und Nummer eingeben, z. B. „ICE 845“.');return}if(!from){toast('Bitte den Startbahnhof eintragen.');return}
   await tlxTravel({action:'checkin',train:tr,fromStation:from,...(to?{toStation:to}:{})},'Eingecheckt in '+tr.type+' '+tr.no+'.');return}
@@ -2144,16 +2146,39 @@ document.querySelectorAll('#f-state').forEach(x=>x.addEventListener('change',()=
 const remDis=()=>ls.get('zt.remDis',{});
 function remSnooze(k,ms){const d=remDis();d[k]=Date.now()+ms;for(const x in d)if(d[x]<Date.now())delete d[x];ls.set('zt.remDis',d)}
 const remOff=k=>(remDis()[k]||0)>Date.now();
-function cinDue(){ // Zug, der in den nächsten 30 Min. abfährt (oder vor bis zu 20 Min. abgefahren ist)
- if(!(tlxTrav||tlxTok)||(tlxSt&&tlxSt.checkedIn))return null;
- const now=Date.now();
+function cinDue(){ // nächster Zug zum Einchecken: 30 Min. vor bis 20 Min. nach Abfahrt – beim Umstieg schon ab dem Check-in in den Zug davor
+ if(!(tlxTrav||tlxTok))return null;
+ const now=Date.now(),cur=tlxSt&&tlxSt.checkedIn?tlxJourney(tlxSt):null;
  for(const t of tickets){
   if(stateOf(t)==='unused'||!t.date||Math.abs(pd(t.date)-now)>2*864e5)continue;
   const L=impLegs(t);
   for(let i=0;i<L.length;i++){const l=L[i];if(!l.depTs||!parseTrain(l.train))continue;
    const key='cin|'+t.id+'|'+i;if(remOff(key)||tlxLog.some(j=>tlxSameLeg(j,t,l)))continue;
-   if(now>=l.depTs-30*6e4&&now<=l.depTs+20*6e4)return{t,l,i,key};}
+   const prev=i>0?L[i-1]:null,prevDone=!!prev&&tlxLog.some(j=>tlxSameLeg(j,t,prev));
+   const start=prevDone?l.depTs-6*36e5:l.depTs-30*6e4; // nach Check-in in den Zug davor gleich anzeigen
+   if(now<start||now>l.depTs+20*6e4)continue;
+   const inPrev=!!cur&&!!prev&&tlxSameLeg(cur,t,prev);
+   if(cur&&!inPrev)continue; // gerade in einem anderen Zug eingecheckt
+   return{t,l,i,key,n:L.length,prev:prevDone?prev:null,inPrev};}
  }
+ return null;
+}
+// Einchecken in Teilstrecke i; sitzt du noch im Zug davor, wird dort zuerst ausgecheckt (Travelynx kennt nur einen Zug gleichzeitig)
+async function cinLeg(t,i){
+ const L=impLegs(t),lg=L[i],tr=parseTrain(lg&&lg.train);if(!tr){toast('Bei dieser Teilstrecke fehlt die Zugnummer.');return null}
+ const prev=i>0?L[i-1]:null,cur=()=>tlxSt&&tlxSt.checkedIn?tlxJourney(tlxSt):null;
+ if(prev&&cur()&&tlxSameLeg(cur(),t,prev)){
+  await tlxTravel({action:'checkout',toStation:prev.to,force:true},'Aus '+prev.train+' ausgecheckt.');
+  if(cur()&&tlxSameLeg(cur(),t,prev)){toast('Auschecken aus '+prev.train+' hat nicht geklappt – Check-in in '+lg.train+' abgebrochen.');return null}
+ }
+ const r=await tlxTravel({action:'checkin',train:tr,fromStation:lg.from,toStation:lg.to},'Eingecheckt in '+lg.train+(L.length>1?' (Teilstrecke '+(i+1)+' von '+L.length+')':'')+'.');
+ try{renderRemind()}catch(e){}if(curView==='travelynx')try{renderTlxView()}catch(e){}
+ return r;
+}
+function nextLegNow(){ // eingecheckt in Teilstrecke i eines Tickets → nächste Teilstrecke
+ const j=tlxSt&&tlxSt.checkedIn?tlxJourney(tlxSt):null;if(!j)return null;
+ for(const t of tickets){const L=impLegs(t);
+  for(let i=0;i<L.length-1;i++)if(tlxSameLeg(j,t,L[i])){const n=L[i+1];if(tlxLog.some(x=>tlxSameLeg(x,t,n)))return null;return{t,i:i+1,l:n,prev:L[i],n:L.length}}}
  return null;
 }
 // Erinnerung als schmale Zeile; antippen klappt Erklärung und Knöpfe auf. Einchecken ist dringend und gleich offen.
@@ -2163,8 +2188,11 @@ function renderRemind(){
  // 1. Einchecken
  const c=cinDue();
  if(c){const m=Math.round((c.l.depTs-now)/6e4);
-  out.push(remBox('rcin','🚆',`${esc(c.l.train)} · ab ${esc(c.l.dep)}`,m>0?'in '+m+' Min.':m===0?'jetzt':'vor '+(-m)+' Min.',`Ab ${eSt(c.l.from)}. Jetzt bei Travelynx einchecken?`,
-   (tlxTrav?`<button type="button" class="btn pri" data-rcin="${esc(c.t.id)}|${c.i}">Jetzt einchecken</button>`:`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Travelynx öffnen ↗</a>`)+`<button type="button" class="btn" data-rlater="${esc(c.key)}" data-rms="${24*36e5}">Nicht jetzt</button>`,true))}
+  const part=c.n>1?` <b>Teilstrecke ${c.i+1} von ${c.n}.</b>`:'';
+  const txt=c.prev?`Umstieg in ${eSt(c.l.from)}: nach ${esc(c.prev.train)} weiter mit ${esc(c.l.train)} bis ${eSt(c.l.to)}.${part}${c.inPrev?' Ein Tipp checkt dich aus '+esc(c.prev.train)+' aus und in '+esc(c.l.train)+' ein.':''}`
+   :`Ab ${eSt(c.l.from)}${c.n>1?' bis '+eSt(c.l.to):''}. Jetzt bei Travelynx einchecken?${part}${c.n>1?' Den nächsten Zug schlägt die App danach direkt vor.':''}`;
+  out.push(remBox('rcin','🚆',`${c.prev?'Umstieg: ':''}${esc(c.l.train)} · ab ${esc(c.l.dep)}`,m>0?'in '+m+' Min.':m===0?'jetzt':'vor '+(-m)+' Min.',txt,
+   (tlxTrav?`<button type="button" class="btn pri" data-rcin="${esc(c.t.id)}|${c.i}">${c.inPrev?'Umsteigen &amp; einchecken':'Jetzt einchecken'}</button>`:`<a class="btn pri" href="https://travelynx.de/" target="_blank" rel="noopener">Travelynx öffnen ↗</a>`)+`<button type="button" class="btn" data-rlater="${esc(c.key)}" data-rms="${24*36e5}">Nicht jetzt</button>`,true))}
  // 2. Entschädigung
  const comp=tickets.filter(t=>stateOf(t)==='scanned'&&!t.comp&&compRate(+t.delay||0)&&compDue(t)&&pd(t.date)>now-365*864e5);
  if(comp.length&&!remOff('comp')){const sum=comp.reduce((a,t)=>a+compDue(t),0);
@@ -2188,8 +2216,8 @@ $('#remind').addEventListener('click',async e=>{
  const gu=e.target.closest('[data-rgut]');if(gu){go('gutschein/'+encodeURIComponent(gu.dataset.rgut));return}
  if(e.target.closest('[data-rbackup]')){go('einstellungen/daten');setTimeout(()=>{const d=$('#expZip').closest('details');if(d)d.open=true;$('#expZip').scrollIntoView({block:'center'})},80);return}
  const c=e.target.closest('[data-rcin]');
- if(c){const[id,i]=c.dataset.rcin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;const lg=legs(t)[+i],tr=parseTrain(lg&&lg.train);if(!tr)return;
-  go('travelynx');await tlxTravel({action:'checkin',train:tr,fromStation:lg.from,toStation:lg.to},'Eingecheckt in '+lg.train+'.');renderRemind()}
+ if(c){const[id,i]=c.dataset.rcin.split('|'),t=tickets.find(x=>x.id===id);if(!t)return;
+  go('travelynx');await cinLeg(t,+i);renderRemind()}
 });
 setInterval(()=>{if(!document.hidden)try{renderRemind()}catch(e){}},30000);
 
